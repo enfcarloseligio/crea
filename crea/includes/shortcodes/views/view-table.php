@@ -188,15 +188,47 @@ foreach ( $fields as $f ) {
     /* Contenedores Modales y Superposiciones */
     .crea-modal-view-overlay { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(15,23,42,0.8); z-index: 9999999; display: none; align-items: center; justify-content: center; backdrop-filter: blur(3px); }
     .crea-modal-view-box { background: #fff; border-radius: 8px; max-width: 800px; width: 90%; max-height: 90vh; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 10px 25px rgba(0,0,0,0.2); }
-    .crea-modal-view-header { padding: 20px 25px; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center; background: #f8fafc; }
+    .crea-modal-view-header { padding: 16px 20px; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center; background: #f8fafc; }
     .crea-modal-view-header h3 { margin: 0; font-size: 1.2em; color: #0f172a; }
-    .crea-modal-view-close { background: transparent; border: none; font-size: 24px; cursor: pointer; color: #64748b; line-height: 1; padding: 0; transition: color 0.2s; }
-    .crea-modal-view-close:hover { color: #e11d48; }
+    
+    /* ☀️ Botón de cierre vectorial con dimensiones explícitas y alineación Flexbox */
+    .crea-modal-view-close { 
+        background: transparent; border: none; cursor: pointer; color: #64748b; 
+        width: 32px; height: 32px; border-radius: 4px; padding: 0; 
+        display: flex; align-items: center; justify-content: center; 
+        transition: background-color 0.2s, color 0.2s; 
+    }
+    .crea-modal-view-close:hover { color: #e11d48; background-color: #f1f5f9; }
+    .crea-modal-view-close svg { width: 18px; height: 18px; }
+
     .crea-modal-view-body { padding: 25px; overflow-y: auto; flex: 1; font-size: 14px; color: #334155; }
     
     .crea-view-grid { display: grid; grid-template-columns: 200px 1fr; gap: 15px; }
     .crea-view-label { font-weight: 700; color: #64748b; font-size: 13px; text-transform: uppercase; }
     .crea-view-value { line-height: 1.6; padding-bottom: 10px; border-bottom: 1px solid #f1f5f9; }
+
+    /* ☀️ Canvas de renderizado HTML con soporte completo para estilos inline, listas, tablas y medios */
+    .crea-html-preview-canvas {
+        line-height: 1.6;
+        color: #1e293b;
+    }
+    .crea-html-preview-canvas ul, .crea-html-preview-canvas ol {
+        margin: 1em 0;
+        padding-left: 2em;
+    }
+    .crea-html-preview-canvas ul { list-style-type: disc; }
+    .crea-html-preview-canvas ol { list-style-type: decimal; }
+    .crea-html-preview-canvas strong, .crea-html-preview-canvas b { font-weight: 700; }
+    .crea-html-preview-canvas em, .crea-html-preview-canvas i { font-style: italic; }
+    .crea-html-preview-canvas u { text-decoration: underline; }
+    .crea-html-preview-canvas table { border-collapse: collapse; width: 100%; margin: 1em 0; }
+    .crea-html-preview-canvas table td, .crea-html-preview-canvas table th { border: 1px solid #cbd5e1; padding: 8px 12px; }
+    .crea-html-preview-canvas iframe, .crea-html-preview-canvas video {
+        max-width: 100%;
+        display: block;
+        margin: 1em 0;
+        border-radius: 4px;
+    }
 </style>
 
 <div class="crea-table-wrapper" id="crea-visor-<?php echo $base_id; ?>">
@@ -438,6 +470,7 @@ foreach ( $fields as $f ) {
     <?php endif; ?>
 </div>
 
+<!-- Estructura del modal de límite de exportación masiva -->
 <div id="crea-export-limit-modal-<?php echo $base_id; ?>" class="crea-modal-view-overlay">
     <div class="crea-modal-view-box" style="max-width: 450px; text-align: center; padding: 40px 30px;">
         <svg viewBox="0 0 24 24" width="60" height="60" fill="none" stroke="#f59e0b" stroke-width="2" style="margin: 0 auto 20px auto; display:block;"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
@@ -450,11 +483,17 @@ foreach ( $fields as $f ) {
     </div>
 </div>
 
+<!-- Estructura del modal de visualización de registros -->
 <div id="crea-modal-view-<?php echo $base_id; ?>" class="crea-modal-view-overlay">
     <div class="crea-modal-view-box">
         <div class="crea-modal-view-header">
             <h3 id="crea-modal-title-<?php echo $base_id; ?>">Detalles</h3>
-            <button type="button" class="crea-modal-view-close">&times;</button>
+            <button type="button" class="crea-modal-view-close" aria-label="Cerrar modal">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="18" y1="6" x2="6" y2="18"></line>
+                    <line x1="6" y1="6" x2="18" y2="18"></line>
+                </svg>
+            </button>
         </div>
         <div class="crea-modal-view-body" id="crea-modal-content-<?php echo $base_id; ?>"></div>
     </div>
@@ -534,7 +573,11 @@ document.addEventListener('DOMContentLoaded', function() {
                     if (td && td.hasAttribute('data-slug')) {
                         const slug = td.getAttribute('data-slug');
                         const val = rowData[slug] || '<em>Vacío</em>';
-                        html += `<div class="crea-view-label">${name}:</div><div class="crea-view-value">${val}</div>`;
+                        // ☀️ Inserción estructurada dentro de canvas para visualización coherente en ficha completa
+                        const formattedVal = (td.getAttribute('data-type') === 'text_html' || td.classList.contains('crea-cell-longtext'))
+                            ? `<div class="crea-html-preview-canvas">${val}</div>`
+                            : val;
+                        html += `<div class="crea-view-label">${name}:</div><div class="crea-view-value">${formattedVal}</div>`;
                     }
                 });
                 
@@ -545,7 +588,7 @@ document.addEventListener('DOMContentLoaded', function() {
             else if (btnViewHtml) {
                 const slug = btnViewHtml.getAttribute('data-slug');
                 modalViewTitle.textContent = 'Vista Previa de Diseño HTML';
-                modalViewContent.innerHTML = `<div style="all: initial; font-family: inherit;">${rowData[slug] || ''}</div>`;
+                modalViewContent.innerHTML = `<div class="crea-html-preview-canvas">${rowData[slug] || ''}</div>`;
                 modalView.style.display = 'flex';
             }
         }
@@ -672,7 +715,6 @@ document.addEventListener('DOMContentLoaded', function() {
     const fltMonth = document.getElementById('flt-month');
     const fltStartDate = document.getElementById('flt-start-date');
     const fltEndDate = document.getElementById('flt-end-date');
-    
     const fltUser = document.getElementById('flt-user'); 
     const fltDynamics = document.querySelectorAll('.flt-dynamic');
     
@@ -864,7 +906,6 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     });
 
-    // Motor de exportación masiva y estructura de archivos
     function exportFilteredData(format) {
         if (filteredRows.length > 5000) {
             document.getElementById(`crea-export-count-${baseId}`).textContent = filteredRows.length.toLocaleString();
@@ -915,20 +956,21 @@ document.addEventListener('DOMContentLoaded', function() {
             link.href = URL.createObjectURL(blob); link.download = fileName + ".json"; link.click();
         } 
         else if (format === 'xlsx') {
-            if (typeof XLSX === 'undefined') return alert('La librería de Excel no ha cargado.');
+            if (typeof XLSX === 'undefined') return alert('La librería de Excel aún no ha cargado. Por favor, intenta en un segundo.');
             const wb = XLSX.utils.book_new();
             const ws = XLSX.utils.aoa_to_sheet([headersArr, ...dataArr]);
             XLSX.utils.book_append_sheet(wb, ws, "Datos Extraídos");
             XLSX.writeFile(wb, fileName + ".xlsx");
         } 
         else if (format === 'pdf') {
-            if (typeof window.jspdf === 'undefined') return alert('La librería de PDF no ha cargado.');
+            if (typeof window.jspdf === 'undefined') return alert('La librería de PDF aún no ha cargado.');
             const { jsPDF } = window.jspdf;
             const doc = new jsPDF('l', 'pt', 'a4'); 
             doc.setFontSize(14);
             doc.text(`Reporte de Datos: ${baseNameHuman}`, 40, 40);
             doc.setFontSize(10);
-            doc.text(`Generado: ${dNow.toLocaleString('es-MX')} | Registros: ${filteredRows.length}`, 40, 55);
+            doc.setTextColor(100);
+            doc.text(`Generado el: ${dNow.toLocaleString('es-MX')} | Total registros: ${filteredRows.length}`, 40, 55);
             
             doc.autoTable({
                 head: [headersArr], body: dataArr, startY: 70,
