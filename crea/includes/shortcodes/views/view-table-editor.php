@@ -177,7 +177,7 @@ include plugin_dir_path( __FILE__ ) . 'view-table.php';
                                 echo '<option value="">-- Seleccionar --</option>';
                                 foreach($options as$opt) {
                                     $opt = trim($opt);
-                                    if(!empty($opt)) echo '<option value="'.esc_attr($opt).'">'.esc_html($opt).'</option>';
+                                    if($opt !== '') echo '<option value="'.esc_attr($opt).'">'.esc_html($opt).'</option>';
                                 }
                                 echo '</select>';
                                 break;
@@ -186,7 +186,7 @@ include plugin_dir_path( __FILE__ ) . 'view-table.php';
                                 echo '<div class="crea-cat-group">';
                                 foreach($options as $index =>$opt) {
                                     $opt = trim($opt);
-                                    if(empty($opt)) continue;
+                                    if($opt === '') continue;
                                     $radio_id = 'edit_' . esc_attr($field['field_slug']) . '_' .$index;
                                     echo '<label for="'.$radio_id.'"><input type="radio" name="'.$name_attr.'" id="'.$radio_id.'" value="'.esc_attr($opt).'" '.$is_req.'> '.esc_html($opt).'</label>';
                                 }
@@ -197,7 +197,7 @@ include plugin_dir_path( __FILE__ ) . 'view-table.php';
                                 echo '<div class="crea-cat-group">';
                                 foreach($options as $index =>$opt) {
                                     $opt = trim($opt);
-                                    if(empty($opt)) continue;
+                                    if($opt === '') continue;
                                     $chk_id = 'edit_' . esc_attr($field['field_slug']) . '_' .$index;
                                     echo '<label for="'.$chk_id.'"><input type="checkbox" name="'.$name_attr.'[]" id="'.$chk_id.'" value="'.esc_attr($opt).'"> '.esc_html($opt).'</label>';
                                 }
@@ -273,7 +273,8 @@ document.addEventListener('DOMContentLoaded', function() {
         if (btn) {
             const row = btn.closest('.crea-data-row');
             const recordId = btn.getAttribute('data-id');
-            const rowData = JSON.parse(row.getAttribute('data-json'));
+            let rowData;
+            try { rowData = JSON.parse(row.getAttribute('data-json')); } catch (err) { console.error('CREA: registro no válido', err); return; }
             openEditModal(recordId, rowData);
         }
     });

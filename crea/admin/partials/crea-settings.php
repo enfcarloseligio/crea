@@ -10,7 +10,8 @@ if ( ! defined( 'WPINC' ) ) {
 }
 
 // Obtener la pestaña activa desde la URL (por defecto: 'general')
-$active_tab = isset( $_GET['tab'] ) ? sanitize_file_name( $_GET['tab'] ) : 'general';
+$active_tab = isset( $_GET['tab'] ) ? sanitize_key( $_GET['tab'] ) : 'general';
+if ( ! in_array( $active_tab, array( 'general', 'apariencia', 'permisos' ), true ) ) $active_tab = 'general';
 ?>
 
 <div class="wrap">

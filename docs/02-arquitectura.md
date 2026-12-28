@@ -18,6 +18,8 @@ Plugin clásico de WordPress en PHP, sin compilación ni dependencias instaladas
 ```text
 crea/                      ← repositorio
 ├── build.ps1              ← genera el ZIP instalable
+├── empaquetar.bat         ← lo mismo, con doble clic
+├── builds/                ← los ZIP; no se suben
 ├── docs/
 └── crea/                  ← plugin
     ├── crea.php           ← cabecera, constantes, activación y arranque
@@ -29,7 +31,7 @@ crea/                      ← repositorio
     │       └── settings-tabs/         ← General, Apariencia y Permisos
     └── includes/
         ├── class-crea.php             ← carga el panel
-        ├── class-crea-db.php          ← tablas maestras
+        ├── class-crea-db.php          ← tablas maestras y comprobaciones de estructura
         └── shortcodes/
             ├── class-crea-shortcodes.php   ← permisos, guardado y limpieza de HTML
             └── views/                      ← formulario, tabla y tabla con edición
@@ -56,7 +58,7 @@ erDiagram
   crea_forms ||--o{ crea_audit_log : "registra"
 ```
 
-También usa las opciones `crea_admin_colors` y `crea_front_colors`, y el dato de usuario `crea_audit_timezone`.
+También usa las opciones `crea_admin_colors`, `crea_front_colors` y `crea_esquema` (versión que revisó las tablas), y el dato de usuario `crea_audit_timezone`.
 
 ## 🔄 Flujos clave
 

@@ -4,7 +4,7 @@
 
 **Constructor Relacional de Entornos Analíticos: diseña tus bases de datos en WordPress, captura registros y consúltalos sin escribir SQL.**
 
-![Versión](https://img.shields.io/badge/versi%C3%B3n-0.26.1-0A66C2)
+![Versión](https://img.shields.io/badge/versi%C3%B3n-0.26.2-0A66C2)
 ![Estado](https://img.shields.io/badge/estado-en%20desarrollo-F59E0B)
 ![Licencia](https://img.shields.io/badge/licencia-GPL--2.0--or--later-06B6D4)
 ![PHP](https://img.shields.io/badge/PHP-7.4%2B-777BB4)
@@ -39,7 +39,7 @@ flowchart LR
 
 ## 📥 Instalación
 
-**Paso 1 — Genera el paquete** (ver [Desarrollo](#-desarrollo)). Queda en `builds/crea-0.26.1.zip`.
+**Paso 1 — Genera el paquete** (ver [Desarrollo](#-desarrollo)). Queda en `builds/crea-0.26.2.zip`.
 
 **Paso 2 — Súbelo** en **Plugins → Añadir nuevo → Subir plugin** y actívalo.
 
@@ -88,13 +88,13 @@ git clone https://github.com/enfcarloseligio/crea.git
 cd crea
 ```
 
-**Paso 3 — Genera el paquete instalable:**
+**Paso 3 — Genera el paquete instalable.** Haz doble clic en `empaquetar.bat`, o ejecuta:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\build.ps1
 ```
 
-Al terminar muestra la ruta del ZIP y cuántos archivos contiene.
+Al terminar muestra la ruta del ZIP y cuántos archivos contiene. Si ya existe uno de esa versión, crea otro con `(1)` y no lo reemplaza. Se detiene si el número de la cabecera y el de `CREA_VERSION` no coinciden.
 
 ## 🧭 Hoja de ruta
 

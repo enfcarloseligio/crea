@@ -33,15 +33,17 @@ class CREA_Admin {
         
         global $wpdb;
         $table_fields = $wpdb->prefix . 'crea_fields';
-        $order = isset($_POST['order']) ? $_POST['order'] : [];
+        $order = isset($_POST['order']) && is_array($_POST['order']) ? array_map( 'intval', $_POST['order'] ) : [];
         $base_id = isset($_POST['base_id']) ? intval($_POST['base_id']) : 0;
         
         if (empty($order) || $base_id === 0) wp_send_json_error('Datos inválidos.');
         
         $pos = 10; 
         foreach ($order as $var_id) {
-            $var_id = intval($var_id);
-            $wpdb->update($table_fields, ['field_order' => $pos], ['id' => $var_id]);
+            // Con form_id, el orden de una base no puede alterar las variables de otra
+            if ( false === $wpdb->update( $table_fields, ['field_order' => $pos], ['id' => $var_id, 'form_id' => $base_id], ['%d'], ['%d', '%d'] ) ) {
+                wp_send_json_error( 'No se pudo guardar el orden. Inténtalo de nuevo.' );
+            }
             $pos += 10;
         }
         
@@ -84,9 +86,42 @@ class CREA_Admin {
         return '';
     }
 
+    /**
+     * Tipo de columna de una variable. Los tamaños se ajustan a los límites de MySQL y MariaDB.
+     */
+    private function tipo_sql( $tipo, $config ) {
+        $entero = function( $clave, $omision, $minimo, $maximo ) use ( $config ) {
+            $valor = isset( $config[$clave] ) && (int) $config[$clave] > 0 ? (int) $config[$clave] : $omision;
+            return max( $minimo, min( $maximo, $valor ) );
+        };
+
+        switch ( $tipo ) {
+            case 'text_short':
+            case 'select':
+            case 'radio':
+            case 'relation':
+                return 'VARCHAR(' . $entero( 'max_length', 255, 1, 255 ) . ')';
+            case 'num_discrete':
+                return 'DECIMAL(' . $entero( 'digits', 20, 1, 65 ) . ', 0)';
+            case 'num_continuous':
+                $decimales = isset( $config['decimals'] ) ? max( 0, min( 30, (int) $config['decimals'] ) ) : 8;
+                $enteros   = $entero( 'integers', 20, 1, 65 - $decimales );
+                return 'DECIMAL(' . ( $enteros + $decimales ) . ', ' . $decimales . ')';
+            case 'date':
+                return 'DATE';
+            case 'time':
+                return 'TIME';
+        }
+        return 'TEXT';
+    }
+
     public function process_form_actions() {
         // admin_init también se ejecuta en admin-ajax.php y admin-post.php, para cualquier usuario
         if ( ! current_user_can( 'manage_options' ) ) return;
+
+        // WordPress agrega diagonales a las comillas de lo recibido; aquí se trabaja con el texto original
+        $post = wp_unslash( $_POST );
+        $get  = wp_unslash( $_GET );
 
         global $wpdb;
         $table_forms = $wpdb->prefix . 'crea_forms';
@@ -94,33 +129,8 @@ class CREA_Admin {
         $table_fields = $wpdb->prefix . 'crea_fields';
         $current_user_id = get_current_user_id();
         
-        $col_exists = $wpdb->get_results("SHOW COLUMNS FROM $table_forms LIKE 'audit_records'");
-        if (empty($col_exists)) {
-            $wpdb->query("ALTER TABLE $table_forms ADD COLUMN audit_records TINYINT(1) DEFAULT 1");
-        }
-        
-        if ( ! function_exists( 'dbDelta' ) ) {
-            require_once( ABSPATH . 'wp-admin/includes/upgrade.php' );
-        }
-        
-        $sql_fields = "CREATE TABLE $table_fields (
-            id bigint(20) NOT NULL AUTO_INCREMENT,
-            form_id bigint(20) NOT NULL,
-            field_name varchar(255) NOT NULL,
-            field_slug varchar(255) NOT NULL,
-            field_type varchar(50) NOT NULL,
-            is_required tinyint(1) DEFAULT 0,
-            config longtext,
-            is_system tinyint(1) DEFAULT 0,
-            parent_slug varchar(255) DEFAULT NULL,
-            field_order int(11) DEFAULT 0,
-            created_by bigint(20),
-            updated_by bigint(20),
-            created_at datetime,
-            updated_at datetime,
-            PRIMARY KEY  (id)
-        ) {$wpdb->get_charset_collate()};";
-        dbDelta( $sql_fields );
+        CREA_DB::actualizar_esquema();
+        require_once ABSPATH . 'wp-admin/includes/upgrade.php';
 
         $current_time = gmdate('Y-m-d H:i:s');
         
@@ -144,13 +154,13 @@ class CREA_Admin {
             'is_filterable' => 'Filtro Analítico Habilitado'
         ];
 
-        if ( isset($_GET['crea_export']) && isset($_GET['base_slug']) && current_user_can('manage_options') ) {
+        if ( isset($get['crea_export']) && isset($get['base_slug']) && current_user_can('manage_options') ) {
             check_admin_referer( 'crea_auditoria', 'crea_auditoria_nonce' );
-            $selected_slug = sanitize_text_field($_GET['base_slug']);
+            $selected_slug = sanitize_text_field($get['base_slug']);
             if (!empty($selected_slug)) {
-                $filter_user   = isset( $_GET['filter_user'] ) ? intval( $_GET['filter_user'] ) : 0;
-                $filter_action = isset( $_GET['filter_action'] ) ? sanitize_text_field( $_GET['filter_action'] ) : 'all';
-                $filter_year   = isset( $_GET['filter_year'] ) ? sanitize_text_field( $_GET['filter_year'] ) : 'all';
+                $filter_user   = isset( $get['filter_user'] ) ? intval( $get['filter_user'] ) : 0;
+                $filter_action = isset( $get['filter_action'] ) ? sanitize_text_field( $get['filter_action'] ) : 'all';
+                $filter_year   = isset( $get['filter_year'] ) ? sanitize_text_field( $get['filter_year'] ) : 'all';
 
                 $like_query = '%"base_slug":"' . $wpdb->esc_like($selected_slug) . '"%';
                 $current_form_id = $wpdb->get_var($wpdb->prepare("SELECT id FROM $table_forms WHERE form_slug = %s", $selected_slug));
@@ -171,7 +181,7 @@ class CREA_Admin {
                 }
 
                 $logs = $wpdb->get_results("SELECT * FROM $table_audit $query_where ORDER BY created_at DESC", ARRAY_A);
-                $export_type = $_GET['crea_export'];
+                $export_type = $get['crea_export'];
                 $filename = sanitize_file_name( "auditoria_{$selected_slug}_" . gmdate('Ymd_His') );
 
                 if ($export_type === 'csv') {
@@ -227,23 +237,28 @@ class CREA_Admin {
 
         $labels_map = array('form_name' => 'Nombre Base', 'form_slug' => 'Nombre Sistema', 'data_year' => 'Año de Datos', 'cut_date' => 'Fecha de Corte', 'data_source' => 'Fuente / Referencia', 'description' => 'Comentarios', 'audit_records' => 'Auditoría de Registros');
 
-        if ( isset( $_POST['create_base'] ) && isset( $_POST['crea_save_base_nonce'] ) ) {
-            if ( ! wp_verify_nonce( $_POST['crea_save_base_nonce'], 'crea_save_base_action' ) ) wp_die( 'Error de seguridad.' );
+        if ( isset( $post['create_base'] ) && isset( $post['crea_save_base_nonce'] ) ) {
+            if ( ! wp_verify_nonce( $post['crea_save_base_nonce'], 'crea_save_base_action' ) ) wp_die( 'Error de seguridad.' );
             
-            $form_slug = str_replace('-', '_', sanitize_title( $_POST['form_slug'] ));
+            $form_slug = str_replace('-', '_', sanitize_title( $post['form_slug'] ));
+            // MySQL admite 64 caracteres en el nombre de una tabla, incluido el prefijo
+            $maximo = 64 - strlen( $wpdb->prefix . 'crea_data_' );
+            if ( ! preg_match( '/^[a-z0-9_]+$/', $form_slug ) || strlen( $form_slug ) > $maximo ) {
+                wp_die( esc_html( sprintf( 'El nombre de sistema solo admite letras sin acento, números y guion bajo, con %d caracteres como máximo.', $maximo ) ), '', array( 'back_link' => true ) );
+            }
             $data = array(
-                'form_name'     => sanitize_text_field( $_POST['form_name'] ),
+                'form_name'     => sanitize_text_field( $post['form_name'] ),
                 'form_slug'     => $form_slug,
-                'data_year'     => sanitize_text_field( $_POST['form_year'] ),
-                'data_source'   => sanitize_textarea_field( $_POST['form_source'] ),
-                'description'   => sanitize_textarea_field( $_POST['form_comments'] ),
-                'audit_records' => isset($_POST['audit_records']) ? intval($_POST['audit_records']) : 1,
+                'data_year'     => sanitize_text_field( $post['form_year'] ),
+                'data_source'   => sanitize_textarea_field( $post['form_source'] ),
+                'description'   => sanitize_textarea_field( $post['form_comments'] ),
+                'audit_records' => isset($post['audit_records']) ? intval($post['audit_records']) : 1,
                 'created_by'    => $current_user_id,
                 'updated_by'    => $current_user_id,
                 'created_at'    => $current_time,
                 'updated_at'    => $current_time
             );
-            if ( !empty( $_POST['form_cut_date'] ) ) $data['cut_date'] = sanitize_text_field( $_POST['form_cut_date'] );
+            if ( !empty( $post['form_cut_date'] ) ) $data['cut_date'] = sanitize_text_field( $post['form_cut_date'] );
 
             $inserted = $wpdb->insert( $table_forms, $data );
             if ( false === $inserted ) wp_die( 'Error SQL al crear la base.' );
@@ -264,22 +279,23 @@ class CREA_Admin {
             exit;
         }
 
-        if ( isset( $_POST['edit_base'] ) && isset( $_POST['crea_edit_base_nonce'] ) ) {
-            if ( ! wp_verify_nonce( $_POST['crea_edit_base_nonce'], 'crea_edit_base_action' ) ) wp_die( 'Error de seguridad.' );
+        if ( isset( $post['edit_base'] ) && isset( $post['crea_edit_base_nonce'] ) ) {
+            if ( ! wp_verify_nonce( $post['crea_edit_base_nonce'], 'crea_edit_base_action' ) ) wp_die( 'Error de seguridad.' );
             
-            $id = intval( $_POST['edit_id'] );
+            $id = intval( $post['edit_id'] );
             $old_data = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM $table_forms WHERE id = %d", $id ), ARRAY_A );
-            
+            if ( ! $old_data ) wp_die( 'Base de datos no encontrada.' );
+
             $data = array(
-                'form_name'     => sanitize_text_field( $_POST['edit_name'] ),
-                'data_year'     => sanitize_text_field( $_POST['edit_year'] ),
-                'data_source'   => sanitize_textarea_field( $_POST['edit_source'] ),
-                'description'   => sanitize_textarea_field( $_POST['edit_comments'] ),
-                'audit_records' => isset($_POST['edit_audit_records']) ? intval($_POST['edit_audit_records']) : 1,
+                'form_name'     => sanitize_text_field( $post['edit_name'] ),
+                'data_year'     => sanitize_text_field( $post['edit_year'] ),
+                'data_source'   => sanitize_textarea_field( $post['edit_source'] ),
+                'description'   => sanitize_textarea_field( $post['edit_comments'] ),
+                'audit_records' => isset($post['edit_audit_records']) ? intval($post['edit_audit_records']) : 1,
                 'updated_by'    => $current_user_id,
                 'updated_at'    => $current_time
             );
-            $data['cut_date'] = !empty( $_POST['edit_cut_date'] ) ? sanitize_text_field( $_POST['edit_cut_date'] ) : null;
+            $data['cut_date'] = !empty( $post['edit_cut_date'] ) ? sanitize_text_field( $post['edit_cut_date'] ) : null;
 
             $diff = array();
             foreach ($data as $key => $new_val) {
@@ -301,7 +317,8 @@ class CREA_Admin {
 
             $updated = $wpdb->update( $table_forms, $data, array( 'id' => $id ) );
 
-            if ( $updated !== false && !empty($diff) ) {
+            if ( $updated === false ) wp_die( 'No se pudieron guardar los cambios de la base. Inténtalo de nuevo.', '', array( 'back_link' => true ) );
+            if ( !empty($diff) ) {
                 $log_payload = array( 'user' => $user_snapshot, 'base_slug' => $old_data['form_slug'], 'base_name' => $data['form_name'], 'diff' => $diff );
                 $wpdb->insert( $table_audit, array('form_id' => $id, 'action_type' => 'update_meta', 'changes_json' => wp_json_encode($log_payload), 'user_id' => $current_user_id, 'created_at' => $current_time) );
             }
@@ -309,10 +326,10 @@ class CREA_Admin {
             exit;
         }
 
-        if ( isset( $_POST['delete_base'] ) && isset( $_POST['crea_delete_base_nonce'] ) ) {
-            if ( ! wp_verify_nonce( $_POST['crea_delete_base_nonce'], 'crea_delete_base_action' ) ) wp_die( 'Error de seguridad.' );
+        if ( isset( $post['delete_base'] ) && isset( $post['crea_delete_base_nonce'] ) ) {
+            if ( ! wp_verify_nonce( $post['crea_delete_base_nonce'], 'crea_delete_base_action' ) ) wp_die( 'Error de seguridad.' );
             
-            $id = intval( $_POST['delete_id'] );
+            $id = intval( $post['delete_id'] );
             
             // La tabla que se elimina es siempre la de la base indicada, no la que diga el formulario
             $old_data = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM $table_forms WHERE id = %d", $id ), ARRAY_A );
@@ -333,7 +350,7 @@ class CREA_Admin {
             $diff['Estado Crítico'] = array('old' => 'Base Activa', 'new' => 'Base y registros eliminados permanentemente');
 
             $physical_table = $wpdb->prefix . "crea_data_" . $slug;
-            $wpdb->query("DROP TABLE IF EXISTS $physical_table");
+            $wpdb->query("DROP TABLE IF EXISTS `$physical_table`");
             
             $wpdb->delete( $table_fields, array( 'form_id' => $id ), array( '%d' ) );
             $wpdb->delete( $table_forms, array( 'id' => $id ), array( '%d' ) );
@@ -344,19 +361,19 @@ class CREA_Admin {
             exit;
         }
 
-        if ( isset( $_POST['create_variable'] ) && isset( $_POST['crea_save_variable_nonce'] ) ) {
-            if ( ! wp_verify_nonce( $_POST['crea_save_variable_nonce'], 'crea_save_variable_action' ) ) wp_die( 'Error de seguridad.' );
+        if ( isset( $post['create_variable'] ) && isset( $post['crea_save_variable_nonce'] ) ) {
+            if ( ! wp_verify_nonce( $post['crea_save_variable_nonce'], 'crea_save_variable_action' ) ) wp_die( 'Error de seguridad.' );
             
-            $base_id = intval($_POST['base_id']);
+            $base_id = intval($post['base_id']);
             $base_info = $wpdb->get_row($wpdb->prepare("SELECT form_name, form_slug FROM $table_forms WHERE id = %d", $base_id));
             if (!$base_info) wp_die('Base de datos no encontrada.');
 
-            $field_name = sanitize_text_field($_POST['field_name']);
-            $field_slug = str_replace('-', '_', sanitize_title($_POST['field_slug']));
+            $field_name = sanitize_text_field($post['field_name']);
+            $field_slug = str_replace('-', '_', sanitize_title($post['field_slug']));
             $error_slug = $this->error_identificador( $field_slug, $base_id );
             if ( $error_slug !== '' ) wp_die( esc_html( $error_slug ), '', array( 'back_link' => true ) );
-            $field_type = sanitize_text_field($_POST['field_type']);
-            $is_required = isset($_POST['is_required']) ? 1 : 0;
+            $field_type = sanitize_text_field($post['field_type']);
+            $is_required = isset($post['is_required']) ? 1 : 0;
             
             $human_types = [
                 'text_short' => 'Texto Corto', 'text_long' => 'Texto Largo', 'text_html' => 'Editor HTML',
@@ -369,8 +386,8 @@ class CREA_Admin {
             $config = [];
             
             // ☀️ NUEVO: Atrapamos el Filtro al crear
-            if (isset($_POST['is_filterable'])) {
-                $config['is_filterable'] = intval($_POST['is_filterable']);
+            if (isset($post['is_filterable'])) {
+                $config['is_filterable'] = intval($post['is_filterable']);
             }
             
             $diff = [
@@ -381,28 +398,28 @@ class CREA_Admin {
             ];
 
             if (in_array($field_type, ['text_short', 'text_long'])) {
-                $config['max_length'] = intval($_POST['text_max_length']);
+                $config['max_length'] = intval($post['text_max_length']);
             } elseif ($field_type === 'num_discrete') {
-                $config['digits'] = intval($_POST['num_disc_digits']);
+                $config['digits'] = intval($post['num_disc_digits']);
             } elseif ($field_type === 'num_continuous') {
-                $config['integers'] = intval($_POST['num_cont_integers']);
-                $config['decimals'] = intval($_POST['num_cont_decimals']);
+                $config['integers'] = intval($post['num_cont_integers']);
+                $config['decimals'] = intval($post['num_cont_decimals']);
             } elseif ($field_type === 'time') {
-                $config['time_zone'] = sanitize_text_field($_POST['time_zone_default']);
-                $config['time_format'] = sanitize_text_field($_POST['time_format']); // ☀️ NUEVO
+                $config['time_zone'] = sanitize_text_field($post['time_zone_default']);
+                $config['time_format'] = sanitize_text_field($post['time_format']); // ☀️ NUEVO
             } elseif (in_array($field_type, ['select', 'radio', 'checkbox'])) {
-                $config['options'] = sanitize_textarea_field($_POST['categorical_options']);
-                $config['default'] = isset($_POST['categorical_default']) ? array_map('sanitize_text_field', $_POST['categorical_default']) : [];
-                $config['id_type'] = sanitize_text_field($_POST['categorical_id_type']);
+                $config['options'] = sanitize_textarea_field($post['categorical_options']);
+                $config['default'] = isset($post['categorical_default']) ? array_map('sanitize_text_field', (array) $post['categorical_default']) : [];
+                $config['id_type'] = sanitize_text_field($post['categorical_id_type']);
                 if ($config['id_type'] === 'manual') {
-                    $config['manual_codes'] = sanitize_textarea_field($_POST['categorical_manual_codes']);
+                    $config['manual_codes'] = sanitize_textarea_field($post['categorical_manual_codes']);
                 }
             } elseif ($field_type === 'relation') {
-                $config['rel_base'] = sanitize_text_field($_POST['rel_base_slug']);
-                $config['rel_field'] = sanitize_text_field($_POST['rel_field_slug']);
-                $config['rel_output_format'] = sanitize_text_field($_POST['rel_output_format']); // ☀️ NUEVO
-                $config['rel_cond_field'] = sanitize_text_field($_POST['rel_cond_field']);
-                $config['rel_cond_value'] = sanitize_text_field($_POST['rel_cond_value']);
+                $config['rel_base'] = sanitize_text_field($post['rel_base_slug']);
+                $config['rel_field'] = sanitize_text_field($post['rel_field_slug']);
+                $config['rel_output_format'] = sanitize_text_field($post['rel_output_format']); // ☀️ NUEVO
+                $config['rel_cond_field'] = sanitize_text_field($post['rel_cond_field']);
+                $config['rel_cond_value'] = sanitize_text_field($post['rel_cond_value']);
             }
 
             foreach($config as $k => $v) {
@@ -431,7 +448,10 @@ class CREA_Admin {
                 'updated_by' => $current_user_id, 'created_at' => $current_time, 'updated_at' => $current_time
             ]);
 
-            if ( false === $inserted_field ) wp_die( 'Error crítico al guardar la variable: ' . $wpdb->last_error );
+            if ( false === $inserted_field ) {
+                error_log( '[CREA] No se pudo guardar la variable ' . $field_slug . ': ' . $wpdb->last_error );
+                wp_die( 'No se pudo guardar la variable. Inténtalo de nuevo.', '', array( 'back_link' => true ) );
+            }
 
             if ($has_twin) {
                 $twin_type = ($config['id_type'] === 'auto') ? 'num_discrete' : 'text_short';
@@ -456,29 +476,18 @@ class CREA_Admin {
             ) {$wpdb->get_charset_collate()};";
             dbDelta( $sql_physical );
 
-            $sql_type = "TEXT";
-            if (in_array($field_type, ['text_short', 'select', 'radio', 'relation'])) {
-                $sql_type = "VARCHAR(" . (isset($config['max_length']) ? $config['max_length'] : 255) . ")";
-            } 
-            elseif ($field_type === 'num_discrete') { 
-                $dig = (isset($config['digits']) && $config['digits'] > 0) ? intval($config['digits']) : 20;
-                $sql_type = "DECIMAL($dig, 0)"; 
-            } 
-            elseif ($field_type === 'num_continuous') { 
-                $intg = (isset($config['integers']) && $config['integers'] > 0) ? intval($config['integers']) : 20;
-                $deci = isset($config['decimals']) ? intval($config['decimals']) : 8;
-                $tot = $intg + $deci;
-                $sql_type = "DECIMAL($tot, $deci)"; 
-            } 
-            elseif ($field_type === 'date') { $sql_type = "DATE"; } 
-            elseif ($field_type === 'time') { $sql_type = "TIME"; }
+            $sql_type = $this->tipo_sql( $field_type, $config );
 
-            $col_check = $wpdb->get_results("SHOW COLUMNS FROM $physical_table LIKE '$field_slug'");
-            if (empty($col_check)) {
-                $wpdb->query("ALTER TABLE $physical_table ADD COLUMN $field_slug $sql_type");
+            if ( ! CREA_DB::columna_existe( $physical_table, $field_slug ) ) {
+                if ( false === $wpdb->query("ALTER TABLE `$physical_table` ADD COLUMN `$field_slug` $sql_type") ) {
+                    // Sin su columna, la variable impediría guardar registros
+                    error_log( '[CREA] No se pudo crear la columna ' . $field_slug . ': ' . $wpdb->last_error );
+                    $wpdb->query( $wpdb->prepare( "DELETE FROM $table_fields WHERE form_id = %d AND ( field_slug = %s OR parent_slug = %s )", $base_id, $field_slug, $field_slug ) );
+                    wp_die( 'La base de datos no permitió crear la variable. No se guardó ningún cambio.', '', array( 'back_link' => true ) );
+                }
                 if ($has_twin) {
                     $twin_sql_type = ($config['id_type'] === 'auto') ? 'DECIMAL(20,0)' : 'VARCHAR(255)';
-                    $wpdb->query("ALTER TABLE $physical_table ADD COLUMN id_$field_slug $twin_sql_type");
+                    $wpdb->query("ALTER TABLE `$physical_table` ADD COLUMN `id_$field_slug` $twin_sql_type");
                 }
             }
 
@@ -489,10 +498,10 @@ class CREA_Admin {
             exit;
         }
 
-        if ( isset( $_POST['edit_variable_advanced'] ) && isset( $_POST['crea_edit_var_nonce'] ) ) {
-            if ( ! wp_verify_nonce( $_POST['crea_edit_var_nonce'], 'crea_edit_var_action' ) ) wp_die( 'Error de seguridad.' );
+        if ( isset( $post['edit_variable_advanced'] ) && isset( $post['crea_edit_var_nonce'] ) ) {
+            if ( ! wp_verify_nonce( $post['crea_edit_var_nonce'], 'crea_edit_var_action' ) ) wp_die( 'Error de seguridad.' );
             
-            $var_id = intval($_POST['edit_var_id']);
+            $var_id = intval($post['edit_var_id']);
             $old_field = $wpdb->get_row($wpdb->prepare("SELECT * FROM $table_fields WHERE id = %d", $var_id), ARRAY_A);
             if (!$old_field || $old_field['is_system'] == 1) wp_die('Variable inválida o protegida por el sistema.');
             
@@ -501,51 +510,57 @@ class CREA_Admin {
             
             $physical_table = $wpdb->prefix . "crea_data_" . $base_info->form_slug;
             $count_rows = 0;
-            if ($wpdb->get_var("SHOW TABLES LIKE '$physical_table'") === $physical_table) {
-                $count_rows = intval($wpdb->get_var("SELECT COUNT(*) FROM $physical_table"));
+            if ( CREA_DB::tabla_existe( $physical_table ) ) {
+                $count_rows = intval($wpdb->get_var("SELECT COUNT(*) FROM `$physical_table`"));
             }
 
             if ($count_rows > 0) {
                 $new_slug = $old_field['field_slug'];
                 $new_type = $old_field['field_type'];
             } else {
-                $new_slug = str_replace('-', '_', sanitize_title($_POST['edit_field_slug']));
-                $new_type = sanitize_text_field($_POST['edit_field_type']);
+                $new_slug = str_replace('-', '_', sanitize_title($post['edit_field_slug']));
+                $new_type = sanitize_text_field($post['edit_field_type']);
                 $error_slug = $this->error_identificador( $new_slug, $base_id, $old_field );
                 if ( $error_slug !== '' ) wp_die( esc_html( $error_slug ), '', array( 'back_link' => true ) );
             }
 
-            $new_name = sanitize_text_field($_POST['edit_field_name']);
-            $new_req = isset($_POST['edit_is_required']) ? 1 : 0;
+            $new_name = sanitize_text_field($post['edit_field_name']);
+            $new_req = isset($post['edit_is_required']) ? 1 : 0;
 
             $config = [];
             
             // ☀️ NUEVO: Atrapamos el Filtro en edición
-            if (isset($_POST['edit_is_filterable'])) {
-                $config['is_filterable'] = intval($_POST['edit_is_filterable']);
+            if (isset($post['edit_is_filterable'])) {
+                $config['is_filterable'] = intval($post['edit_is_filterable']);
             }
 
             if (in_array($new_type, ['text_short', 'text_long'])) {
-                $config['max_length'] = intval($_POST['edit_text_max_length']);
+                $config['max_length'] = intval($post['edit_text_max_length']);
             } elseif ($new_type === 'num_discrete') {
-                $config['digits'] = intval($_POST['edit_num_disc_digits']);
+                $config['digits'] = intval($post['edit_num_disc_digits']);
             } elseif ($new_type === 'num_continuous') {
-                $config['integers'] = intval($_POST['edit_num_cont_integers']);
-                $config['decimals'] = intval($_POST['edit_num_cont_decimals']);
+                $config['integers'] = intval($post['edit_num_cont_integers']);
+                $config['decimals'] = intval($post['edit_num_cont_decimals']);
             } elseif ($new_type === 'time') {
-                $config['time_zone'] = sanitize_text_field($_POST['edit_time_zone_default']);
-                $config['time_format'] = sanitize_text_field($_POST['edit_time_format']); // ☀️ NUEVO
+                $config['time_zone'] = sanitize_text_field($post['edit_time_zone_default']);
+                $config['time_format'] = sanitize_text_field($post['edit_time_format']); // ☀️ NUEVO
             } elseif (in_array($new_type, ['select', 'radio', 'checkbox'])) {
-                $config['options'] = sanitize_textarea_field($_POST['edit_categorical_options']);
-                $config['default'] = isset($_POST['edit_categorical_default']) ? array_map('sanitize_text_field', $_POST['edit_categorical_default']) : [];
-                $config['id_type'] = sanitize_text_field($_POST['edit_categorical_id_type']);
-                if ($config['id_type'] === 'manual') $config['manual_codes'] = sanitize_textarea_field($_POST['edit_categorical_manual_codes']);
+                $config['options'] = sanitize_textarea_field($post['edit_categorical_options']);
+                $config['default'] = isset($post['edit_categorical_default']) ? array_map('sanitize_text_field', (array) $post['edit_categorical_default']) : [];
+                $config['id_type'] = sanitize_text_field($post['edit_categorical_id_type']);
+                if ($config['id_type'] === 'manual') $config['manual_codes'] = sanitize_textarea_field($post['edit_categorical_manual_codes']);
             } elseif ($new_type === 'relation') {
-                $config['rel_base'] = sanitize_text_field($_POST['edit_rel_base_slug']);
-                $config['rel_field'] = sanitize_text_field($_POST['edit_rel_field_slug']);
-                $config['rel_output_format'] = sanitize_text_field($_POST['edit_rel_output_format']); // ☀️ NUEVO
-                $config['rel_cond_field'] = sanitize_text_field($_POST['edit_rel_cond_field']);
-                $config['rel_cond_value'] = sanitize_text_field($_POST['edit_rel_cond_value']);
+                $config['rel_base'] = sanitize_text_field($post['edit_rel_base_slug']);
+                $config['rel_field'] = sanitize_text_field($post['edit_rel_field_slug']);
+                $config['rel_output_format'] = sanitize_text_field($post['edit_rel_output_format']); // ☀️ NUEVO
+                $config['rel_cond_field'] = sanitize_text_field($post['edit_rel_cond_field']);
+                $config['rel_cond_value'] = sanitize_text_field($post['edit_rel_cond_value']);
+            }
+
+            // Con registros guardados no se crea ni se quita la columna del código: se conserva su modo
+            if ( $count_rows > 0 && in_array( $new_type, ['select', 'radio', 'checkbox'], true ) ) {
+                $config_actual = json_decode( (string) $old_field['config'], true ) ?: [];
+                $config['id_type'] = isset( $config_actual['id_type'] ) ? $config_actual['id_type'] : 'none';
             }
 
             $new_config_json = wp_json_encode($config);
@@ -591,25 +606,13 @@ class CREA_Admin {
                     $old_id_type = isset($old_conf_arr['id_type']) ? $old_conf_arr['id_type'] : 'none';
                     $new_id_type = isset($config['id_type']) ? $config['id_type'] : 'none';
 
-                    $sql_type = "TEXT";
-                    if (in_array($new_type, ['text_short', 'select', 'radio', 'relation'])) { 
-                        $sql_type = "VARCHAR(" . (isset($config['max_length']) ? $config['max_length'] : 255) . ")"; 
-                    } 
-                    elseif ($new_type === 'num_discrete') { 
-                        $dig = (isset($config['digits']) && $config['digits'] > 0) ? intval($config['digits']) : 20;
-                        $sql_type = "DECIMAL($dig, 0)"; 
-                    } 
-                    elseif ($new_type === 'num_continuous') { 
-                        $intg = (isset($config['integers']) && $config['integers'] > 0) ? intval($config['integers']) : 20;
-                        $deci = isset($config['decimals']) ? intval($config['decimals']) : 8;
-                        $tot = $intg + $deci;
-                        $sql_type = "DECIMAL($tot, $deci)"; 
-                    } 
-                    elseif ($new_type === 'date') { $sql_type = "DATE"; } 
-                    elseif ($new_type === 'time') { $sql_type = "TIME"; }
+                    $sql_type = $this->tipo_sql( $new_type, $config );
 
                     if ($old_field['field_slug'] !== $new_slug || $old_field['field_type'] !== $new_type || $old_field['config'] !== $new_config_json) {
-                        $wpdb->query("ALTER TABLE $physical_table CHANGE COLUMN {$old_field['field_slug']} $new_slug $sql_type");
+                        if ( false === $wpdb->query("ALTER TABLE `$physical_table` CHANGE COLUMN `{$old_field['field_slug']}` `$new_slug` $sql_type") ) {
+                            error_log( '[CREA] No se pudo cambiar la columna ' . $old_field['field_slug'] . ': ' . $wpdb->last_error );
+                            wp_die( 'La base de datos no permitió cambiar la variable. No se guardó ningún cambio.', '', array( 'back_link' => true ) );
+                        }
                     }
 
                     $twin_slug_old = 'id_' . $old_field['field_slug'];
@@ -617,7 +620,7 @@ class CREA_Admin {
                     $twin_name_new = 'ID ' . $new_name;
 
                     if ($new_id_type === 'none' && in_array($old_id_type, ['auto', 'manual'])) {
-                        $wpdb->query("ALTER TABLE $physical_table DROP COLUMN $twin_slug_old");
+                        $wpdb->query("ALTER TABLE `$physical_table` DROP COLUMN `$twin_slug_old`");
                         $wpdb->delete($table_fields, ['parent_slug' => $old_field['field_slug'], 'form_id' => $base_id]);
                         $diff['Columna de Sistema (ID)'] = ['old' => 'Activa ('.$twin_slug_old.')', 'new' => 'Eliminada permanentemente por cambio de codificación'];
                     } 
@@ -626,7 +629,7 @@ class CREA_Admin {
                         $twin_type_str = ($new_id_type === 'auto') ? 'num_discrete' : 'text_short';
                         $twin_conf_str = ($new_id_type === 'auto') ? wp_json_encode(['digits'=>20]) : wp_json_encode(['max_length'=>255]);
                         
-                        $wpdb->query("ALTER TABLE $physical_table ADD COLUMN $twin_slug_new $twin_sql_type");
+                        $wpdb->query("ALTER TABLE `$physical_table` ADD COLUMN `$twin_slug_new` $twin_sql_type");
                         $wpdb->insert($table_fields, [
                             'form_id' => $base_id, 'field_name' => $twin_name_new, 'field_slug' => $twin_slug_new,
                             'field_type' => $twin_type_str, 'config' => $twin_conf_str, 'is_system' => 1, 'parent_slug' => $new_slug,
@@ -640,7 +643,7 @@ class CREA_Admin {
                         $twin_type_str = ($new_id_type === 'auto') ? 'num_discrete' : 'text_short';
                         $twin_conf_str = ($new_id_type === 'auto') ? wp_json_encode(['digits'=>20]) : wp_json_encode(['max_length'=>255]);
                         
-                        $wpdb->query("ALTER TABLE $physical_table CHANGE COLUMN $twin_slug_old $twin_slug_new $twin_sql_type");
+                        $wpdb->query("ALTER TABLE `$physical_table` CHANGE COLUMN `$twin_slug_old` `$twin_slug_new` $twin_sql_type");
                         $wpdb->update($table_fields, [
                             'field_name' => $twin_name_new, 'field_slug' => $twin_slug_new, 'field_type' => $twin_type_str,
                             'config' => $twin_conf_str, 'parent_slug' => $new_slug
@@ -662,10 +665,10 @@ class CREA_Admin {
             exit;
         }
 
-        if ( isset( $_POST['delete_variable'] ) && isset( $_POST['crea_delete_var_nonce'] ) ) {
-            if ( ! wp_verify_nonce( $_POST['crea_delete_var_nonce'], 'crea_delete_var_action' ) ) wp_die( 'Error de seguridad.' );
+        if ( isset( $post['delete_variable'] ) && isset( $post['crea_delete_var_nonce'] ) ) {
+            if ( ! wp_verify_nonce( $post['crea_delete_var_nonce'], 'crea_delete_var_action' ) ) wp_die( 'Error de seguridad.' );
             
-            $var_id = intval($_POST['delete_var_id']);
+            $var_id = intval($post['delete_var_id']);
             
             $old_field = $wpdb->get_row($wpdb->prepare("SELECT * FROM $table_fields WHERE id = %d", $var_id), ARRAY_A);
             if (!$old_field || $old_field['is_system'] == 1) wp_die('Variable protegida o no encontrada.');
@@ -679,13 +682,11 @@ class CREA_Admin {
             
             $diff = [ 'Destrucción de Estructura' => ['old' => 'Columna Activa (' . $old_field['field_name'] . ')', 'new' => 'Columna SQL Eliminada Permanentemente'] ];
 
-            $col_check = $wpdb->get_results("SHOW COLUMNS FROM $physical_table LIKE '$field_slug'");
-            if (!empty($col_check)) {
-                $wpdb->query("ALTER TABLE $physical_table DROP COLUMN $field_slug");
+            if ( CREA_DB::columna_existe( $physical_table, $field_slug ) ) {
+                $wpdb->query("ALTER TABLE `$physical_table` DROP COLUMN `$field_slug`");
                 
-                $col_id_check = $wpdb->get_results("SHOW COLUMNS FROM $physical_table LIKE 'id_$field_slug'");
-                if (!empty($col_id_check)) {
-                    $wpdb->query("ALTER TABLE $physical_table DROP COLUMN id_$field_slug");
+                if ( CREA_DB::columna_existe( $physical_table, 'id_' . $field_slug ) ) {
+                    $wpdb->query("ALTER TABLE `$physical_table` DROP COLUMN `id_$field_slug`");
                     $diff['Columna de Sistema (ID)'] = ['old' => 'Activa (id_'.$field_slug.')', 'new' => 'Eliminada permanentemente en conjunto con la principal'];
                 }
             }
@@ -701,22 +702,24 @@ class CREA_Admin {
             exit;
         }
 
-        if ( isset( $_POST['crea_save_appearance'] ) && isset( $_POST['crea_save_appearance_nonce'] ) ) {
-            if ( ! wp_verify_nonce( $_POST['crea_save_appearance_nonce'], 'crea_save_appearance_action' ) ) wp_die( 'Error de seguridad.' );
+        if ( isset( $post['crea_save_appearance'] ) && isset( $post['crea_save_appearance_nonce'] ) ) {
+            if ( ! wp_verify_nonce( $post['crea_save_appearance_nonce'], 'crea_save_appearance_action' ) ) wp_die( 'Error de seguridad.' );
             $admin_colors = array(
-                'th_bg' => sanitize_hex_color( $_POST['admin_th_bg'] ), 'th_text' => sanitize_hex_color( $_POST['admin_th_text'] ),
-                'odd_bg' => sanitize_hex_color( $_POST['admin_odd_bg'] ), 'odd_text' => sanitize_hex_color( $_POST['admin_odd_text'] ),
-                'even_bg' => sanitize_hex_color( $_POST['admin_even_bg'] ), 'even_text' => sanitize_hex_color( $_POST['admin_even_text'] ),
+                'th_bg' => sanitize_hex_color( $post['admin_th_bg'] ), 'th_text' => sanitize_hex_color( $post['admin_th_text'] ),
+                'odd_bg' => sanitize_hex_color( $post['admin_odd_bg'] ), 'odd_text' => sanitize_hex_color( $post['admin_odd_text'] ),
+                'even_bg' => sanitize_hex_color( $post['admin_even_bg'] ), 'even_text' => sanitize_hex_color( $post['admin_even_text'] ),
             );
             $front_colors = array(
-                'primary'   => sanitize_hex_color( $_POST['front_primary'] ), 
-                'th_bg'     => sanitize_hex_color( $_POST['front_th_bg'] ), 
-                'th_text'   => sanitize_hex_color( $_POST['front_th_text'] ),
-                'odd_bg'    => sanitize_hex_color( $_POST['front_odd_bg'] ), 
-                'odd_text'  => sanitize_hex_color( $_POST['front_odd_text'] ),
-                'even_bg'   => sanitize_hex_color( $_POST['front_even_bg'] ), 
-                'even_text' => sanitize_hex_color( $_POST['front_even_text'] ),
+                'primary'   => sanitize_hex_color( $post['front_primary'] ), 
+                'th_bg'     => sanitize_hex_color( $post['front_th_bg'] ), 
+                'th_text'   => sanitize_hex_color( $post['front_th_text'] ),
+                'odd_bg'    => sanitize_hex_color( $post['front_odd_bg'] ), 
+                'odd_text'  => sanitize_hex_color( $post['front_odd_text'] ),
+                'even_bg'   => sanitize_hex_color( $post['front_even_bg'] ), 
+                'even_text' => sanitize_hex_color( $post['front_even_text'] ),
             );
+            // Un color no válido se descarta y se usa el de fábrica
+            $admin_colors = array_filter( $admin_colors ); $front_colors = array_filter( $front_colors );
             update_option( 'crea_admin_colors', $admin_colors ); update_option( 'crea_front_colors', $front_colors );
             wp_redirect( admin_url( 'admin.php?page=' . $this->plugin_name . '-settings&tab=apariencia&msg=appearance_saved' ) );
             exit;

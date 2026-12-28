@@ -3,7 +3,9 @@
 # --- WordPress & Plugin Specific ---
 # Ignorar los paquetes comprimidos del plugin
 *.zip
-builds/
+# La carpeta de paquetes se versiona vacía; los ZIP no
+builds/*
+!builds/.gitkeep
 
 # Ignorar logs de error
 *.log

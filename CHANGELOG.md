@@ -6,6 +6,27 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/
 
 ## [Sin publicar]
 
+## [0.26.2] - 2026-12-28
+
+### Corregido
+- El cuadro de shortcodes copiaba el número de la base con un cero (`crea_table_ar_01`), que no funciona.
+- Las descargas incluían la fecha como número interno y el capturista como su identificador.
+- La fecha de captura aparecía vacía en sitios con la zona horaria como desfase (`UTC-6`).
+- Con registros guardados ya no se puede cambiar el modo de codificación, que impedía capturar.
+- Se aceptan variables con nombres propios de SQL, como `order`, y opciones con el valor `0`.
+- Los textos con comillas del panel se guardaban con diagonales.
+- «Mis Bases» interpretaba las fechas en la zona equivocada y mostraba siempre 0 KB.
+- Al editar una variable quedaban ajustes de la que se abrió antes.
+- El editor HTML ya no borra frases que parecen código, como `conexion="..."`.
+
+### Cambiado
+- Si la base de datos rechaza un cambio de estructura, se avisa y no se guarda nada.
+- Las tablas maestras tienen una sola definición y se revisan una vez por versión, no en cada página del panel.
+- Límites de tamaño según MySQL y MariaDB para bases y variables.
+- «Auditoría de Registros» se marca como próxima, porque todavía no guarda historial.
+- El ordenamiento de variables solo afecta a su base, y las pestañas del panel siguen una lista fija.
+- Empaquetador más completo, con `empaquetar.bat` para usarlo con doble clic.
+
 ## [0.26.1] - 2026-12-28
 
 ### Corregido

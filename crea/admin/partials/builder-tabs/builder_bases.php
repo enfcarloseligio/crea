@@ -46,7 +46,7 @@ if ( $msg === 'deleted' ) echo '<div class="notice notice-success is-dismissible
                     <td><textarea name="form_comments" id="form_comments" rows="3" style="width: 100%; max-width: 400px;"></textarea></td>
                 </tr>
                 <tr>
-                    <th scope="row"><label for="audit_records">Auditoría de Registros</label></th>
+                    <th scope="row"><label for="audit_records">Auditoría de Registros <em>(próximamente)</em></label></th>
                     <td>
                         <select name="audit_records" id="audit_records" style="width: 100%; max-width: 400px;">
                             <option value="1" selected>Sí, registrar cambios en datos capturados (Recomendado)</option>
@@ -96,14 +96,15 @@ if ( $msg === 'deleted' ) echo '<div class="notice notice-success is-dismissible
             <?php if ( $bases ) : foreach ($bases as $base) : 
                 $id_format = str_pad($base['id'], 2, "0", STR_PAD_LEFT);
                 
+                // Las fechas se guardan en UTC y wp_date() las muestra en la zona horaria del sitio
                 $timezone = wp_timezone();
-                $created_timestamp = date_create($base['created_at'], $timezone)->getTimestamp();
-                $updated_timestamp = date_create($base['updated_at'], $timezone)->getTimestamp();
+                $created_timestamp = (int) strtotime( $base['created_at'] . ' UTC' );
+                $updated_timestamp = (int) strtotime( $base['updated_at'] . ' UTC' );
                 $sort_timestamp = max($created_timestamp, $updated_timestamp);
                 
                 $created_str = wp_date('d F Y | H:i:s', $created_timestamp);
                 $updated_str = wp_date('d F Y | H:i:s', $updated_timestamp);
-                $cut_date_str = !empty($base['cut_date']) ? wp_date('d M Y', date_create($base['cut_date'], $timezone)->getTimestamp()) : 'N/A';
+                $cut_date_str = !empty($base['cut_date']) && strtotime($base['cut_date']) ? wp_date('d M Y', date_create($base['cut_date'], $timezone)->getTimestamp()) : 'N/A';
                 
                 $author = get_userdata($base['created_by']);
                 $author_name = $author ? $author->display_name : 'Usuario Desconocido';
@@ -147,14 +148,18 @@ if ( $msg === 'deleted' ) echo '<div class="notice notice-success is-dismissible
                             
                             $physical_table = $wpdb->prefix . "crea_data_" . $base['form_slug'];
                             $count_rows = 0;
+                            $size_str = 'Tamaño no disponible';
                             // Verificamos si la tabla física ya fue creada
-                            if ($wpdb->get_var("SHOW TABLES LIKE '$physical_table'") === $physical_table) {
-                                $count_rows = $wpdb->get_var("SELECT COUNT(*) FROM $physical_table");
+                            if ( CREA_DB::tabla_existe( $physical_table ) ) {
+                                $count_rows = $wpdb->get_var("SELECT COUNT(*) FROM `$physical_table`");
+                                $estado = $wpdb->get_row( $wpdb->prepare( 'SHOW TABLE STATUS LIKE %s', $wpdb->esc_like( $physical_table ) ), ARRAY_A );
+                                $bytes  = $estado ? (int) ( $estado['Data_length'] ?? 0 ) + (int) ( $estado['Index_length'] ?? 0 ) : 0;
+                                if ( $bytes > 0 ) $size_str = size_format( $bytes );
                             }
                         ?>
                         <div><strong><?php echo intval($count_cols); ?></strong> columnas</div>
                         <div><strong><?php echo intval($count_rows); ?></strong> filas</div>
-                        <div style="opacity: 0.7;">0 KB</div>
+                        <div style="opacity: 0.7;"><?php echo esc_html( $size_str ); ?></div>
                     </td>
                     <td data-label="Acciones">
                         <div style="display: flex; gap: 5px; flex-wrap: wrap;">
@@ -165,12 +170,12 @@ if ( $msg === 'deleted' ) echo '<div class="notice notice-success is-dismissible
                                 <span class="dashicons dashicons-edit"></span>
                             </button>
                             
-                            <button type="button" class="button button-small crea-icon-btn crea-open-shortcode" data-id="<?php echo $id_format; ?>" data-name="<?php echo esc_attr($base['form_name']); ?>" title="Ver Shortcodes">
+                            <button type="button" class="button button-small crea-icon-btn crea-open-shortcode" data-id="<?php echo intval( $base['id'] ); ?>" data-name="<?php echo esc_attr($base['form_name']); ?>" title="Ver Shortcodes">
                                 <span class="dashicons dashicons-admin-links"></span>
                             </button>
                             
                             <button type="button" class="button button-small crea-icon-btn crea-open-delete" style="color: var(--crea-danger); border-color: var(--crea-danger);" 
-                                data-id="<?php echo $base['id']; ?>" data-slug="<?php echo esc_attr($base['form_slug']); ?>" data-cols="<?php echo intval($count_cols); ?>" data-rows="<?php echo intval($count_rows); ?>" data-size="0 KB" title="Eliminar Base">
+                                data-id="<?php echo $base['id']; ?>" data-slug="<?php echo esc_attr($base['form_slug']); ?>" data-cols="<?php echo intval($count_cols); ?>" data-rows="<?php echo intval($count_rows); ?>" data-size="<?php echo esc_attr( $size_str ); ?>" title="Eliminar Base">
                                 <span class="dashicons dashicons-trash"></span>
                             </button>
                         </div>
@@ -218,7 +223,7 @@ if ( $msg === 'deleted' ) echo '<div class="notice notice-success is-dismissible
                     <td><textarea name="edit_comments" id="edit_comments" rows="3" style="width:100%;"></textarea></td>
                 </tr>
                 <tr>
-                    <th>Auditoría de Registros</th>
+                    <th>Auditoría de Registros <em>(próximamente)</em></th>
                     <td>
                         <select name="edit_audit_records" id="edit_audit_records" style="width: 100%;">
                             <option value="1">Sí, registrar cambios en datos capturados</option>

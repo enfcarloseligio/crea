@@ -13,6 +13,7 @@ class CREA_Shortcodes {
         
         // Interceptor de envíos POST para la captura y procesamiento de registros
         add_action( 'template_redirect', array( $this, 'process_form_submission' ) );
+        add_action( 'template_redirect', array( $this, 'enviar_cabeceras_sin_cache' ) );
     }
 
     /**
@@ -22,7 +23,7 @@ class CREA_Shortcodes {
         global $wpdb;
         $table_forms = $wpdb->prefix . 'crea_forms';
         
-        if ( $wpdb->get_var("SHOW TABLES LIKE '$table_forms'") !== $table_forms ) return;
+        if ( ! CREA_DB::tabla_existe( $table_forms ) ) return;
 
         $base_ids = $wpdb->get_col("SELECT id FROM $table_forms");
         
@@ -70,6 +71,14 @@ class CREA_Shortcodes {
     }
 
     /**
+     * Pide al navegador y a los servidores intermedios que no guarden las páginas con módulos de CREA.
+     */
+    public function enviar_cabeceras_sin_cache() {
+        $entrada = is_singular() ? get_post() : null;
+        if ( $entrada && strpos( (string) $entrada->post_content, '[crea_table_' ) !== false ) nocache_headers();
+    }
+
+    /**
      * Evita que los plugins de caché guarden páginas con registros o formularios.
      */
     private function excluir_de_cache() {
@@ -105,7 +114,7 @@ class CREA_Shortcodes {
             
             $physical_table = $wpdb->prefix . "crea_data_" . $form['form_slug'];
             
-            if ( $is_edit && ! $wpdb->get_var( $wpdb->prepare( "SELECT id FROM $physical_table WHERE id = %d", $record_id ) ) ) {
+            if ( $is_edit && ! $wpdb->get_var( $wpdb->prepare( "SELECT id FROM `$physical_table` WHERE id = %d", $record_id ) ) ) {
                 wp_die( 'El registro indicado no existe.', '', array( 'response' => 404 ) );
             }
 
@@ -118,7 +127,10 @@ class CREA_Shortcodes {
             foreach ( $fields as $field ) {
                 $slug = $field['field_slug'];
                 $val = isset($crea_data[$slug]) ? $crea_data[$slug] : '';
-                
+                // Solo se aceptan textos o listas de textos
+                if ( is_array($val) ) $val = array_values( array_filter( $val, 'is_scalar' ) );
+                $recibido = $val;
+
                 if ( is_array($val) ) {
                     $val = implode(', ', array_map('sanitize_text_field', $val));
                 } elseif ( $field['field_type'] === 'text_html' ) {
@@ -137,13 +149,13 @@ class CREA_Shortcodes {
                     
                     $options_array = isset($config['options']) ? array_map('trim', explode("\n", $config['options'])) : array();
                     
-                    $selected_texts = is_array(isset($crea_data[$slug]) ? $crea_data[$slug] : '') ? $crea_data[$slug] : array($val);
+                    $selected_texts = is_array($recibido) ? $recibido : array($val);
                     if($val === '') $selected_texts = array();
 
                     $calculated_ids = array();
 
                     foreach($selected_texts as $sel_text) {
-                        $index = array_search(trim($sel_text), $options_array);
+                        $index = array_search( trim( (string) $sel_text ), $options_array, true );
                         if ( $index !== false ) {
                             if ( $config['id_type'] === 'auto' ) {
                                 $calculated_ids[] = $index + 1;
@@ -201,6 +213,8 @@ class CREA_Shortcodes {
     private function es_incrustacion_permitida( $url ) {
         $partes = wp_parse_url( trim( html_entity_decode( $url, ENT_QUOTES, 'UTF-8' ) ) );
         if ( ! is_array( $partes ) || empty( $partes['host'] ) ) return false;
+        // Con usuario o diagonales invertidas, el navegador podría entender otro dominio
+        if ( isset( $partes['user'] ) || strpos( $url, '\\' ) !== false ) return false;
         if ( isset( $partes['scheme'] ) && strtolower( $partes['scheme'] ) !== 'https' ) return false;
 
         $dominios = (array) apply_filters( 'crea_dominios_incrustados', array(
@@ -247,12 +261,9 @@ class CREA_Shortcodes {
     private function limpiar_html( $html ) {
         // ☀️ Eliminación de etiquetas peligrosas antes del procesamiento
         $html = preg_replace( '/<script\b[^>]*>(.*?)<\/script>/is', '', $html );
-        $html = preg_replace( '/on[a-z]+\s*=\s*(["\']).*?\1/is', '', $html );
-        $html = preg_replace( '/javascript\s*:/is', '', $html );
 
         // ☀️ Preservación de atributos de estilo mediante codificación temporal controlada
         $html = preg_replace_callback( '/\bstyle=(["\'])(.*?)\1/is', function( $matches ) {
-            $cleaned_style = preg_replace( '/[<>\(\)\;]/', '', $matches[2] );
             // Se restaura el formato rgb/rgba de forma segura
             $safe_style = preg_replace_callback( '/rgb\s*\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*\)/i', function($m) {
                 return sprintf( 'rgb(%d,%d,%d)', min(255, $m[1]), min(255, $m[2]), min(255, $m[3]) );
@@ -444,7 +455,7 @@ class CREA_Shortcodes {
 
         $physical_table = $wpdb->prefix . "crea_data_" . $form['form_slug'];
 
-        if ($wpdb->get_var("SHOW TABLES LIKE '$physical_table'") !== $physical_table) {
+        if ( ! CREA_DB::tabla_existe( $physical_table ) ) {
             return '<p style="color:var(--crea-danger);">Error: Estructura física de datos no localizada en el servidor.</p>';
         }
 
@@ -453,7 +464,7 @@ class CREA_Shortcodes {
             $base_id 
         ), ARRAY_A );
 
-        $records = $wpdb->get_results( "SELECT * FROM $physical_table ORDER BY created_at DESC", ARRAY_A );
+        $records = $wpdb->get_results( "SELECT * FROM `$physical_table` ORDER BY created_at DESC", ARRAY_A );
 
         ob_start();
         include plugin_dir_path( __FILE__ ) . 'views/view-table.php';
@@ -480,7 +491,7 @@ class CREA_Shortcodes {
 
         $physical_table = $wpdb->prefix . "crea_data_" . $form['form_slug'];
 
-        if ($wpdb->get_var("SHOW TABLES LIKE '$physical_table'") !== $physical_table) {
+        if ( ! CREA_DB::tabla_existe( $physical_table ) ) {
             return '<p style="color:var(--crea-danger);">Error: Estructura física de datos no localizada en el servidor.</p>';
         }
 
@@ -489,7 +500,7 @@ class CREA_Shortcodes {
             $base_id 
         ), ARRAY_A );
 
-        $records = $wpdb->get_results( "SELECT * FROM $physical_table ORDER BY created_at DESC", ARRAY_A );
+        $records = $wpdb->get_results( "SELECT * FROM `$physical_table` ORDER BY created_at DESC", ARRAY_A );
 
         ob_start();
         include plugin_dir_path( __FILE__ ) . 'views/view-table-editor.php';

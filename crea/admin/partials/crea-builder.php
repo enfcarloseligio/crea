@@ -4,7 +4,8 @@
  */
 if ( ! defined( 'WPINC' ) ) { die; }
 
-$active_tab = isset( $_GET['tab'] ) ? sanitize_file_name( $_GET['tab'] ) : 'bases';
+$active_tab = isset( $_GET['tab'] ) ? sanitize_key( $_GET['tab'] ) : 'bases';
+if ( ! in_array( $active_tab, array( 'bases', 'variables', 'auditoria' ), true ) ) $active_tab = 'bases';
 ?>
 
 <div class="wrap">

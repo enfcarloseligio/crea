@@ -8,7 +8,7 @@
 
 ## 🚀 Instalar
 
-**Paso 1 — Genera el paquete** desde la raíz del repositorio:
+**Paso 1 — Genera el paquete.** Haz doble clic en `empaquetar.bat`, o ejecuta desde la raíz del repositorio:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\build.ps1

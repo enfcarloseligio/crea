@@ -434,7 +434,7 @@ foreach ( $fields as $f ) {
 
                         <?php if ($is_logged_in) : ?>
                             <td class="crea-cell-sys" data-val="<?php echo esc_attr($row['id']); ?>"><?php echo esc_html( $row['id'] ); ?></td>
-                            <?php $timestamp_utc = strtotime($row['created_at']); ?>
+                            <?php $timestamp_utc = (int) strtotime( (string) $row['created_at'] . ' UTC' ); ?>
                             <td class="crea-cell-date" data-val="<?php echo $timestamp_utc; ?>" data-timestamp="<?php echo $timestamp_utc; ?>"></td>
                             <td class="crea-cell-user crea-cell-sys" data-val="<?php echo esc_attr($row['created_by']); ?>">
                                 <?php echo isset($capturistas[$row['created_by']]) ? esc_html($capturistas[$row['created_by']]) : 'Desconocido'; ?>
@@ -667,7 +667,7 @@ document.addEventListener('DOMContentLoaded', function() {
     }
     applyColumnVisibility(); 
 
-    if (typeof jQuery !== 'undefined') {
+    if (typeof jQuery !== 'undefined' && jQuery.fn.select2) {
         jQuery('.crea-tz-select').select2();
         jQuery('.crea-tz-select').on('change', updateDatesAndTimes);
     }
@@ -677,21 +677,25 @@ document.addEventListener('DOMContentLoaded', function() {
     const allRows = Array.from(wrapper.querySelectorAll('.crea-data-row'));
     let systemTz = '<?php echo esc_js($system_tz); ?>';
 
+    // WordPress puede usar un desfase (-06:00) que no está en la lista ni todos los navegadores aceptan
+    try { new Intl.DateTimeFormat('es-MX', { timeZone: systemTz }); } catch (err) { systemTz = 'UTC'; }
+    if (!Array.from(tzSelect.options).some(o => o.value === systemTz)) tzSelect.add(new Option(systemTz, systemTz));
+
     const savedTz = localStorage.getItem('crea_tz_preference');
-    if (savedTz) {
+    if (savedTz && Array.from(tzSelect.options).some(o => o.value === savedTz)) {
         tzSelect.value = savedTz;
         saveTzCheckbox.checked = true;
-        if (typeof jQuery !== 'undefined') jQuery(tzSelect).trigger('change.select2');
+        if (typeof jQuery !== 'undefined' && jQuery.fn.select2) jQuery(tzSelect).trigger('change.select2');
     } else {
         tzSelect.value = systemTz;
         saveTzCheckbox.checked = false;
-        if (typeof jQuery !== 'undefined') jQuery(tzSelect).trigger('change.select2');
+        if (typeof jQuery !== 'undefined' && jQuery.fn.select2) jQuery(tzSelect).trigger('change.select2');
     }
 
     function formatTimeField(timeString, tzTarget, format12h24h) {
         if (!timeString) return 'Vacío';
         const d = new Date(`1970-01-01T${timeString}Z`);
-        if (isNaN(d.getTime())) return timeString;
+        if (isNaN(d.getTime())) return escaparHTML(timeString);
         const options = { hour: '2-digit', minute: '2-digit', timeZone: tzTarget, hour12: (format12h24h === '12h') };
         return new Intl.DateTimeFormat('es-MX', options).format(d);
     }
@@ -725,11 +729,11 @@ document.addEventListener('DOMContentLoaded', function() {
                     const timeUserStr = formatTimeField(rawTime, selectedTz, format);
                     tc.innerHTML = `<div class="crea-time-sys" title="Hora del Sistema">${timeSysStr} <span style="font-size:10px; opacity:0.5; font-weight:normal;">${escaparHTML(sysTz)}</span></div><div class="crea-time-user" title="Tu Hora Local">Tu Hora: ${timeUserStr} <span style="font-size:10px;">${escaparHTML(selectedTz)}</span></div>`;
                 });
-            } catch(e) {}
+            } catch(e) { console.warn('CREA: fecha u hora no válida', e); }
         });
     }
 
-    if (typeof jQuery === 'undefined') { tzSelect.addEventListener('change', updateDatesAndTimes); }
+    if ((typeof jQuery === 'undefined' || !jQuery.fn.select2)) { tzSelect.addEventListener('change', updateDatesAndTimes); }
     saveTzCheckbox.addEventListener('change', updateDatesAndTimes);
     updateDatesAndTimes(); 
 
@@ -799,11 +803,11 @@ document.addEventListener('DOMContentLoaded', function() {
             } else {
                 fltMonth.disabled = true;
             }
-            if (typeof jQuery !== 'undefined') jQuery(fltMonth).trigger('change.select2');
+            if (typeof jQuery !== 'undefined' && jQuery.fn.select2) jQuery(fltMonth).trigger('change.select2');
             applyFilters();
         };
 
-        if (typeof jQuery !== 'undefined') jQuery(fltYear).on('change', handleYearChange);
+        if (typeof jQuery !== 'undefined' && jQuery.fn.select2) jQuery(fltYear).on('change', handleYearChange);
         else fltYear.addEventListener('change', handleYearChange);
         
         fltStartDate.addEventListener('change', applyFilters);
@@ -823,7 +827,7 @@ document.addEventListener('DOMContentLoaded', function() {
         Array.from(uniqueVals).sort().forEach(v => select.appendChild(new Option(v, v)));
     });
 
-    if (typeof jQuery !== 'undefined') {
+    if (typeof jQuery !== 'undefined' && jQuery.fn.select2) {
         jQuery('.crea-filter-select2').select2({ width: '100%', dropdownAutoWidth: true });
         jQuery('#flt-month, #flt-user, .flt-dynamic').on('change', applyFilters);
     } else {
@@ -960,7 +964,9 @@ document.addEventListener('DOMContentLoaded', function() {
             const rowData = [];
             validColIndices.forEach(idx => {
                 const cell = row.children[idx];
-                let val = cell.getAttribute('data-raw') || cell.getAttribute('data-val') || cell.textContent.trim();
+                // Fecha y capturista: lo que se ve en pantalla, no el número interno con que se ordenan
+                const visible = cell.classList.contains('crea-cell-date') || cell.classList.contains('crea-cell-user');
+                const val = !visible && cell.hasAttribute('data-val') ? cell.getAttribute('data-val') : cell.textContent.trim();
                 rowData.push(val);
             });
             dataArr.push(rowData);

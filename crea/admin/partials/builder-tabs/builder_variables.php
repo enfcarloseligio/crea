@@ -22,8 +22,8 @@ if ($selected_base_id > 0) {
         $selected_base_slug = $base_info->form_slug;
         
         $physical_table = $wpdb->prefix . "crea_data_" . $selected_base_slug;
-        if ($wpdb->get_var("SHOW TABLES LIKE '$physical_table'") === $physical_table) {
-            $count_rows = intval($wpdb->get_var("SELECT COUNT(*) FROM $physical_table"));
+        if ( CREA_DB::tabla_existe( $physical_table ) ) {
+            $count_rows = intval($wpdb->get_var("SELECT COUNT(*) FROM `$physical_table`"));
         }
     }
 }
@@ -385,7 +385,7 @@ $human_types = [
         <h2 style="margin-top:0; border-bottom: 1px solid #E2E8F0; padding-bottom: 10px;">Editar Variable Avanzada</h2>
         
         <div id="edit-var-warning-banner" style="background: #FFFBEB; border-left: 4px solid var(--crea-warning); padding: 10px 15px; margin-bottom: 15px; font-size: 13px; display: none;">
-            <strong>Base con Registros:</strong> Esta base ya contiene datos capturados. Por seguridad, el "Slug SQL" y el "Tipo de Dato" están bloqueados para evitar corrupción de datos. Puede modificar las configuraciones complementarias.
+            <strong>Base con Registros:</strong> Esta base ya contiene datos capturados. Por seguridad, el "Slug SQL", el "Tipo de Dato" y el modo de codificación están bloqueados para evitar corrupción de datos. Puede modificar las configuraciones complementarias.
         </div>
 
         <form method="post" action="" id="crea-edit-variable-form">
@@ -801,9 +801,14 @@ document.addEventListener('DOMContentLoaded', function() {
         btn.addEventListener('click', function(e) {
             e.preventDefault();
             var data = JSON.parse(this.dataset.config);
-            var parsedConfig = JSON.parse(data.config);
+            var parsedConfig = {};
+            try { parsedConfig = JSON.parse(data.config) || {}; } catch (err) { console.warn('CREA: ajustes de variable no válidos', err); }
             var records = parseInt(this.dataset.records);
             
+            // Quita lo que dejó la variable abierta antes
+            document.getElementById('edit_var_id').form.reset();
+            document.getElementById('edit_categorical_options').dispatchEvent(new Event('input'));
+
             document.getElementById('edit_var_id').value = data.id;
             document.getElementById('edit_field_name').value = data.field_name;
             document.getElementById('edit_field_slug').value = data.field_slug;
@@ -877,7 +882,8 @@ document.addEventListener('DOMContentLoaded', function() {
         btn.addEventListener('click', function(e) {
             e.preventDefault();
             var data = JSON.parse(this.dataset.config);
-            var parsedConfig = JSON.parse(data.config);
+            var parsedConfig = {};
+            try { parsedConfig = JSON.parse(data.config) || {}; } catch (err) { console.warn('CREA: ajustes de variable no válidos', err); }
             
             var seguro = valor => String(valor).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
             var html = `<p><strong>Nombre:</strong> ${seguro(data.field_name)}</p>`;
@@ -973,6 +979,11 @@ document.addEventListener('DOMContentLoaded', function() {
                         btn.disabled = false;
                         btn.innerText = 'Guardar Nuevo Orden';
                     }
+                },
+                error: function() {
+                    alert('No se pudo guardar el orden. Revisa tu conexión e inténtalo de nuevo.');
+                    btn.disabled = false;
+                    btn.innerText = 'Guardar Nuevo Orden';
                 }
             });
         });

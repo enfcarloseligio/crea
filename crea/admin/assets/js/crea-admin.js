@@ -190,7 +190,7 @@ window.CreaAdmin = {
                         const originalText = this.innerHTML;
                         this.innerHTML = '<span class="dashicons dashicons-yes"></span> Copiado';
                         setTimeout(() => { this.innerHTML = originalText; }, 2000);
-                    });
+                    }).catch(() => { alert('Por favor copia este texto: ' + text); });
                 } else {
                     alert('Por favor copia este texto: ' + text);
                 }

@@ -202,7 +202,7 @@ $front_colors = wp_parse_args( get_option( 'crea_front_colors', [] ), $default_f
                                 $options = isset($config['options']) ? explode("\n", $config['options']) : [];
                                 $defaults = isset($config['default']) && is_array($config['default']) ? $config['default'] : [];
                                 foreach($options as $opt) {
-                                    $opt = trim($opt); if(empty($opt)) continue;
+                                    $opt = trim($opt); if($opt === '') continue;
                                     $sel = in_array($opt, $defaults) ? 'selected' : '';
                                     echo '<option value="'.esc_attr($opt).'" '.$sel.'>'.esc_html($opt).'</option>';
                                 }
@@ -219,7 +219,7 @@ $front_colors = wp_parse_args( get_option( 'crea_front_colors', [] ), $default_f
                             $defaults = isset($config['default']) && is_array($config['default']) ? $config['default'] : [];
                             echo '<div class="crea-radio-group">';
                             foreach($options as $index => $opt) {
-                                $opt = trim($opt); if(empty($opt)) continue;
+                                $opt = trim($opt); if($opt === '') continue;
                                 $chk = in_array($opt, $defaults) ? 'checked' : '';
                                 $radio_id = esc_attr($field['field_slug']) . '_' . $index;
                                 echo '<label for="'.$radio_id.'" class="crea-option-label"><input type="radio" name="'.$name_attr.'" id="'.$radio_id.'" value="'.esc_attr($opt).'" '.$is_req.' '.$chk.'> '.esc_html($opt).'</label>';
@@ -232,7 +232,7 @@ $front_colors = wp_parse_args( get_option( 'crea_front_colors', [] ), $default_f
                             $defaults = isset($config['default']) && is_array($config['default']) ? $config['default'] : [];
                             echo '<div class="crea-checkbox-group">';
                             foreach($options as $index => $opt) {
-                                $opt = trim($opt); if(empty($opt)) continue;
+                                $opt = trim($opt); if($opt === '') continue;
                                 $chk = in_array($opt, $defaults) ? 'checked' : '';
                                 $chk_id = esc_attr($field['field_slug']) . '_' . $index;
                                 echo '<label for="'.$chk_id.'" class="crea-option-label"><input type="checkbox" name="'.$name_attr.'[]" id="'.$chk_id.'" value="'.esc_attr($opt).'" '.$chk.'> '.esc_html($opt).'</label>';
@@ -275,7 +275,7 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     // Inicialización de componentes Select2
-    if (typeof jQuery !== 'undefined') {
+    if (typeof jQuery !== 'undefined' && jQuery.fn.select2) {
         jQuery('.crea-search-select').select2({ width: '100%', allowClear: true });
     }
 

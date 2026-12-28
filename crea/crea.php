@@ -9,7 +9,7 @@
  *
  * Plugin Name:       CREA - Custom Database Builder
  * Description:       Constructor Relacional de Entornos Analíticos. Plataforma dinámica para la creación de bases de datos y análisis estadístico.
- * Version:           0.26.1
+ * Version:           0.26.2
  * Author:            Juan Carlos De La Cruz Eligio | @enfcarloseligio
  * Text Domain:       crea
  */
@@ -21,7 +21,7 @@ if ( ! defined( 'WPINC' ) ) {
 /**
  * Definición de constantes globales.
  */
-define( 'CREA_VERSION', '0.26.1' );
+define( 'CREA_VERSION', '0.26.2' );
 define( 'CREA_PATH', plugin_dir_path( __FILE__ ) );
 define( 'CREA_URL', plugin_dir_url( __FILE__ ) );
 
@@ -39,16 +39,14 @@ function activate_crea_plugin() {
         }
     }
 
-    $directorios = array( CREA_PATH . 'api', CREA_PATH . 'uploads' );
-    foreach ( $directorios as $dir ) {
-        if ( ! file_exists( $dir ) ) {
-            wp_mkdir_p( $dir );
-        }
-    }
-
     flush_rewrite_rules();
 }
 register_activation_hook( __FILE__, 'activate_crea_plugin' );
+
+/**
+ * Tablas maestras y comprobaciones de estructura.
+ */
+require_once CREA_PATH . 'includes/class-crea-db.php';
 
 /**
  * Carga del Orquestador.

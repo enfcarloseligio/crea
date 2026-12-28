@@ -1,13 +1,16 @@
 # 🧪 Plan de pruebas
 
 > [!NOTE]
-> Casilla marcada = comprobado en la 0.26.1, con WordPress 7.2 y PHP 8.4 en un sitio de prueba.
+> Casilla marcada = comprobado en la 0.26.2, con WordPress 7.2 y PHP 8.4 en un sitio de prueba.
 
 ## 🧱 Constructor
 
 - [x] Se crea una base y aparece en «Mis Bases».
 - [x] Se crea una variable y su columna en la tabla.
 - [ ] Con registros guardados, el tipo y el identificador de la variable quedan bloqueados.
+- [x] Con registros guardados, el modo de codificación no cambia y se puede seguir capturando.
+- [x] El shortcode que copia el panel funciona.
+- [x] Una instalación con las tablas de las primeras versiones se actualiza sola.
 - [ ] Arrastrar cambia el orden y se conserva al recargar.
 - [ ] Borrar una base o variable exige escribir `ELIMINAR`.
 - [ ] Cada cambio aparece en la auditoría con el valor anterior y el nuevo.
@@ -19,7 +22,7 @@
 - [x] El cuadro de edición abre con los datos del registro.
 - [x] Corregir un registro que no existe muestra un aviso.
 - [x] La relación conserva su valor al corregir, aunque ya no esté en el catálogo.
-- [ ] Los códigos de las opciones coinciden con el catálogo.
+- [x] Los códigos de las opciones coinciden con el catálogo.
 - [ ] El editor HTML conserva negritas, colores, listas y tablas.
 
 ## 📊 Tabla
@@ -28,6 +31,7 @@
 - [ ] Búsqueda, orden, columnas y filtros.
 - [ ] Zona horaria y pantalla completa.
 - [ ] Descarga en CSV, Excel, JSON y PDF con los filtros aplicados.
+- [x] El CSV trae la fecha y el capturista como se ven en pantalla.
 - [ ] Más de 5,000 registros muestran el aviso de límite.
 
 ## 🔐 Seguridad
