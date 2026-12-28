@@ -37,17 +37,63 @@ class CREA_Shortcodes {
     }
 
     /**
+     * Indica si el usuario actual puede realizar una acción sobre una base.
+     *
+     * Capacidades por omisión: capturar, desde Colaborador (edit_posts); consultar y editar, desde
+     * Editor (edit_others_posts). El filtro 'crea_capacidad_requerida' permite exigir otra capacidad
+     * por acción o por base.
+     *
+     * @param string $accion  'capturar', 'consultar' o 'editar'.
+     * @param int    $base_id Identificador de la base de datos.
+     * @return bool
+     */
+    public static function puede( $accion, $base_id ) {
+        $capacidades = array(
+            'capturar'  => 'edit_posts',
+            'consultar' => 'edit_others_posts',
+            'editar'    => 'edit_others_posts',
+        );
+        if ( ! isset( $capacidades[ $accion ] ) || ! is_user_logged_in() ) return false;
+
+        $capacidad = apply_filters( 'crea_capacidad_requerida', $capacidades[ $accion ], $accion, (int) $base_id );
+        return is_string( $capacidad ) && $capacidad !== '' && current_user_can( $capacidad );
+    }
+
+    /**
+     * Aviso que sustituye al módulo cuando el usuario no tiene permiso.
+     */
+    private function aviso_sin_permiso() {
+        $texto = is_user_logged_in()
+            ? 'Tu cuenta no tiene permiso para ver este contenido.'
+            : 'Inicia sesión con una cuenta autorizada para ver este contenido.';
+        return '<p class="crea-aviso-permiso" role="alert">' . esc_html( $texto ) . '</p>';
+    }
+
+    /**
+     * Evita que los plugins de caché guarden páginas con registros o formularios.
+     */
+    private function excluir_de_cache() {
+        if ( ! defined( 'DONOTCACHEPAGE' ) ) define( 'DONOTCACHEPAGE', true );
+    }
+
+    /**
      * Procesa los datos del formulario, calcula identificadores estadísticos y guarda el registro.
      */
     public function process_form_submission() {
-        if ( isset($_POST['crea_action']) && in_array($_POST['crea_action'], array('save_new_record', 'edit_existing_record')) ) {
-            $base_id = intval($_POST['base_id']);
+        if ( isset($_POST['crea_action']) && in_array($_POST['crea_action'], array('save_new_record', 'edit_existing_record'), true) ) {
+            $base_id = isset($_POST['base_id']) ? intval($_POST['base_id']) : 0;
             $is_edit = ($_POST['crea_action'] === 'edit_existing_record');
-            $record_id = $is_edit ? intval($_POST['record_id']) : 0;
+            $record_id = ( $is_edit && isset($_POST['record_id']) ) ? intval($_POST['record_id']) : 0;
             
-            // Validación del token de seguridad (Nonce)
-            if ( ! isset($_POST['crea_record_nonce']) || ! wp_verify_nonce($_POST['crea_record_nonce'], 'crea_submit_record_' . $base_id) ) {
-                wp_die('Error de validación. La sesión ha expirado o la solicitud es inválida.');
+            // Validación del token de seguridad (Nonce): la captura y la edición usan uno distinto
+            $nonce_action = ( $is_edit ? 'crea_edit_record_' : 'crea_submit_record_' ) . $base_id;
+            $nonce = isset($_POST['crea_record_nonce']) ? sanitize_text_field( wp_unslash( $_POST['crea_record_nonce'] ) ) : '';
+            if ( ! wp_verify_nonce( $nonce, $nonce_action ) ) {
+                wp_die( 'Error de validación. La sesión ha expirado o la solicitud es inválida.', '', array( 'response' => 403 ) );
+            }
+
+            if ( ! self::puede( $is_edit ? 'editar' : 'capturar', $base_id ) ) {
+                wp_die( 'Tu cuenta no tiene permiso para realizar esta acción.', '', array( 'response' => 403 ) );
             }
 
             global $wpdb;
@@ -59,11 +105,15 @@ class CREA_Shortcodes {
             
             $physical_table = $wpdb->prefix . "crea_data_" . $form['form_slug'];
             
+            if ( $is_edit && ! $wpdb->get_var( $wpdb->prepare( "SELECT id FROM $physical_table WHERE id = %d", $record_id ) ) ) {
+                wp_die( 'El registro indicado no existe.', '', array( 'response' => 404 ) );
+            }
+
             // Extracción de la estructura de variables configuradas para captura
             $fields = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM $table_fields WHERE form_id = %d AND is_system = 0", $base_id ), ARRAY_A );
             
             $insert_data = array();
-            $crea_data = isset($_POST['crea_data']) ? (array) $_POST['crea_data'] : array();
+            $crea_data = isset($_POST['crea_data']) ? (array) wp_unslash( $_POST['crea_data'] ) : array();
 
             foreach ( $fields as $field ) {
                 $slug = $field['field_slug'];
@@ -133,9 +183,48 @@ class CREA_Shortcodes {
                 wp_safe_redirect( $redirect_url );
                 exit;
             } else {
-                wp_die('Fallo en la inserción/actualización de datos: ' . $wpdb->last_error);
+                error_log( '[CREA] No se pudo guardar un registro de la base ' . $base_id . ': ' . $wpdb->last_error );
+                wp_die( 'No se pudieron guardar los datos. Inténtalo de nuevo o avisa al administrador del sitio.', '', array( 'response' => 500 ) );
             }
         }
+    }
+
+    /**
+     * Indica si la dirección de un iframe pertenece a un servicio autorizado o al propio sitio.
+     *
+     * El filtro 'crea_dominios_incrustados' permite agregar dominios. Se comparan completos: un
+     * subdominio debe indicarse por separado.
+     *
+     * @param string $url Dirección del atributo src.
+     * @return bool
+     */
+    private function es_incrustacion_permitida( $url ) {
+        $partes = wp_parse_url( trim( html_entity_decode( $url, ENT_QUOTES, 'UTF-8' ) ) );
+        if ( ! is_array( $partes ) || empty( $partes['host'] ) ) return false;
+        if ( isset( $partes['scheme'] ) && strtolower( $partes['scheme'] ) !== 'https' ) return false;
+
+        $dominios = (array) apply_filters( 'crea_dominios_incrustados', array(
+            'www.youtube.com', 'youtube.com', 'www.youtube-nocookie.com', 'player.vimeo.com',
+            (string) wp_parse_url( home_url(), PHP_URL_HOST ),
+        ) );
+        return in_array( strtolower( $partes['host'] ), array_map( 'strtolower', array_filter( $dominios ) ), true );
+    }
+
+    /**
+     * Acepta los colores rgb(), rgba(), hsl() y hsla(), que WordPress descarta en los estilos en línea.
+     * El resto de la declaración conserva la validación de WordPress.
+     */
+    public function permitir_colores_css( $permitido, $declaracion ) {
+        if ( $permitido ) return true;
+        $sin_colores = preg_replace( '/\b(?:rgba?|hsla?)\([\d\s.,%\/]+\)/i', '', $declaracion );
+        return $sin_colores !== $declaracion && ! preg_match( '%[\\\(&=}]|/\*%', $sin_colores );
+    }
+
+    /**
+     * Impide que el contenido capturado se superponga a la página (ventanas falsas).
+     */
+    public function quitar_posicion_css( $propiedades ) {
+        return array_diff( $propiedades, array( 'position', 'top', 'right', 'bottom', 'left', 'z-index' ) );
     }
 
     /**
@@ -211,10 +300,18 @@ class CREA_Shortcodes {
             'type' => true,
         );
 
-        // ☀️ Desactivación de safecss durante la ejecución de wp_kses para conservar declaraciones de color
-        add_filter( 'safecss_filter_attr_allow_css', '__return_true' );
+        // Los colores funcionales se conservan solo durante esta sanitización
+        add_filter( 'safecss_filter_attr_allow_css', array( $this, 'permitir_colores_css' ), 10, 2 );
+        add_filter( 'safe_style_css', array( $this, 'quitar_posicion_css' ) );
         $clean_html = wp_kses( $html, $allowed );
-        remove_filter( 'safecss_filter_attr_allow_css', '__return_true' );
+        remove_filter( 'safe_style_css', array( $this, 'quitar_posicion_css' ) );
+        remove_filter( 'safecss_filter_attr_allow_css', array( $this, 'permitir_colores_css' ), 10 );
+
+        // Se retiran los iframes de dominios no autorizados y los que no indican dirección
+        $clean_html = preg_replace_callback( '/<iframe\b[^>]*>(?:.*?<\/iframe\s*>)?/is', function( $m ) {
+            if ( ! preg_match( '/\ssrc\s*=\s*(["\'])(.*?)\1/is', $m[0], $src ) ) return '';
+            return $this->es_incrustacion_permitida( $src[2] ) ? $m[0] : '';
+        }, $clean_html );
 
         return $clean_html;
     }
@@ -235,6 +332,9 @@ class CREA_Shortcodes {
         if ( $base_id <= 0 ) {
             return '<p style="color:var(--crea-danger);">Error: Identificador de base de datos no reconocido.</p>';
         }
+
+        $this->excluir_de_cache();
+        if ( ! self::puede( 'capturar', $base_id ) ) return $this->aviso_sin_permiso();
 
         global $wpdb;
         $table_forms = $wpdb->prefix . 'crea_forms';
@@ -268,6 +368,9 @@ class CREA_Shortcodes {
         if ( $base_id <= 0 ) {
             return '<p style="color:var(--crea-danger);">Error: Identificador de base de datos no reconocido.</p>';
         }
+
+        $this->excluir_de_cache();
+        if ( ! self::puede( 'consultar', $base_id ) ) return $this->aviso_sin_permiso();
 
         global $wpdb;
         $table_forms = $wpdb->prefix . 'crea_forms';
@@ -303,6 +406,9 @@ class CREA_Shortcodes {
         $base_id = intval( str_replace( 'crea_table_er_', '', $tag ) );
 
         if ( $base_id <= 0 ) return '<p style="color:var(--crea-danger);">Error: Identificador de base de datos no reconocido.</p>';
+
+        $this->excluir_de_cache();
+        if ( ! self::puede( 'editar', $base_id ) ) return $this->aviso_sin_permiso();
 
         global $wpdb;
         $table_forms = $wpdb->prefix . 'crea_forms';

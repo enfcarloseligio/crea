@@ -24,9 +24,21 @@ if ( $is_logged_in ) {
         $uid = $r['created_by'];
         if ( $uid && !isset($capturistas[$uid]) ) {
             $u = get_userdata($uid);
-            $capturistas[$uid] = $u ? $u->display_name . ' (@' . $u->user_login . ')' : 'ID: ' . $uid;
+            $capturistas[$uid] = $u ? $u->display_name : 'ID: ' . $uid;
         }
     }
+}
+
+// Atributos con datos capturados: codifica también las entidades ya escritas (esc_attr() las respeta y
+// el navegador las convertiría en etiquetas al leer el atributo)
+$attr_dato = function( $valor ) {
+    return htmlspecialchars( (string) $valor, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8', true );
+};
+
+// Los registros guardados pasan por la misma limpieza de HTML que los nuevos
+$campos_html = [];
+foreach ( $fields as $f ) {
+    if ( $f['field_type'] === 'text_html' ) $campos_html[] = $f['field_slug'];
 }
 
 $dynamic_filters = [];
@@ -402,7 +414,10 @@ foreach ( $fields as $f ) {
                 </thead>
                 <tbody>
                     <?php foreach ( $records as $row ) : 
-                        $json_attr = ' data-json="'.esc_attr(wp_json_encode($row)).'"';
+                        foreach ( $campos_html as $campo_html ) {
+                            if ( ! empty( $row[$campo_html] ) ) $row[$campo_html] = $this->sanitize_rich_html( $row[$campo_html] );
+                        }
+                        $json_attr = ' data-json="'.$attr_dato( wp_json_encode($row) ).'"';
                     ?>
                     <tr class="crea-data-row"<?php echo $json_attr; ?>>
                         
@@ -435,7 +450,7 @@ foreach ( $fields as $f ) {
                                 $cell_class .= ' crea-cell-time';
                                 $sys_tz = isset($conf['time_zone']) ? $conf['time_zone'] : 'UTC';
                                 $sys_format = isset($conf['time_format']) ? $conf['time_format'] : '24h';
-                                echo '<td class="'.trim($cell_class).'" data-slug="'.esc_attr($slug).'" data-val="'.esc_attr($value).'" data-raw="'.esc_attr($value).'" data-tz="'.esc_attr($sys_tz).'" data-format="'.esc_attr($sys_format).'"></td>';
+                                echo '<td class="'.trim($cell_class).'" data-slug="'.esc_attr($slug).'" data-val="'.$attr_dato($value).'" data-raw="'.$attr_dato($value).'" data-tz="'.esc_attr($sys_tz).'" data-format="'.esc_attr($sys_format).'"></td>';
                             } else {
                                 $is_html = ($field['field_type'] === 'text_html');
                                 $display_val = $value;
@@ -443,12 +458,12 @@ foreach ( $fields as $f ) {
                                 if ($is_html) {
                                     $display_val = '<button type="button" class="crea-btn-cell crea-btn-view-html" data-slug="'.esc_attr($slug).'">Ver Diseño</button>';
                                 } elseif (mb_strlen($value) > 255) {
-                                    $display_val = mb_substr(strip_tags($value), 0, 255) . ' [...]';
+                                    $display_val = esc_html( mb_substr( wp_strip_all_tags( $value ), 0, 255 ) ) . ' [...]';
                                 } else {
                                     $display_val = nl2br(esc_html($value));
                                 }
 
-                                echo '<td class="'.trim($cell_class).'" data-slug="'.esc_attr($slug).'" data-val="'.esc_attr($value).'">' . $display_val . '</td>';
+                                echo '<td class="'.trim($cell_class).'" data-slug="'.esc_attr($slug).'" data-type="'.esc_attr($field['field_type']).'" data-val="'.$attr_dato($value).'">' . $display_val . '</td>';
                             }
                         }
                         ?>
@@ -545,6 +560,17 @@ document.addEventListener('DOMContentLoaded', function() {
     const modalViewContent = document.getElementById(`crea-modal-content-${baseId}`);
     const modalViewTitle = document.getElementById(`crea-modal-title-${baseId}`);
     
+    // Convierte un dato en texto seguro para insertarlo con innerHTML
+    function escaparHTML(valor) {
+        return String(valor).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    // Las hojas de cálculo ejecutan como fórmula el texto que empieza con = + - @; los números no cambian
+    function neutralizarFormula(valor) {
+        const texto = String(valor);
+        return /^[=+\-@\t\r]/.test(texto) && !/^[+-]?[\d.,]+$/.test(texto) ? "'" + texto : texto;
+    }
+
     if (modalView) {
         modalView.querySelector('.crea-modal-view-close').addEventListener('click', () => modalView.style.display = 'none');
         modalView.addEventListener('click', (e) => { if(e.target === modalView) modalView.style.display = 'none'; });
@@ -563,7 +589,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 modalViewTitle.textContent = `Detalles del Registro #${rowData.id || ''}`;
                 let html = '<div class="crea-view-grid">';
                 
-                if(rowData.created_at) html += `<div class="crea-view-label">Fecha de Captura:</div><div class="crea-view-value">${rowData.created_at}</div>`;
+                if(rowData.created_at) html += `<div class="crea-view-label">Fecha de Captura:</div><div class="crea-view-value">${escaparHTML(rowData.created_at)}</div>`;
                 
                 const headers = Array.from(document.querySelectorAll(`#crea-main-table-${baseId} thead th[data-name]`));
                 headers.forEach(th => {
@@ -572,12 +598,15 @@ document.addEventListener('DOMContentLoaded', function() {
                     const td = row.children[cellIndex];
                     if (td && td.hasAttribute('data-slug')) {
                         const slug = td.getAttribute('data-slug');
-                        const val = rowData[slug] || '<em>Vacío</em>';
-                        // ☀️ Inserción estructurada dentro de canvas para visualización coherente en ficha completa
-                        const formattedVal = (td.getAttribute('data-type') === 'text_html' || td.classList.contains('crea-cell-longtext'))
-                            ? `<div class="crea-html-preview-canvas">${val}</div>`
-                            : val;
-                        html += `<div class="crea-view-label">${name}:</div><div class="crea-view-value">${formattedVal}</div>`;
+                        const val = rowData[slug];
+                        // Solo los campos de HTML enriquecido, ya sanitizados en el servidor, se insertan como HTML
+                        let formattedVal = '<em>Vacío</em>';
+                        if (val !== null && val !== undefined && val !== '') {
+                            formattedVal = td.getAttribute('data-type') === 'text_html'
+                                ? `<div class="crea-html-preview-canvas">${val}</div>`
+                                : escaparHTML(val).replace(/\r?\n/g, '<br>');
+                        }
+                        html += `<div class="crea-view-label">${escaparHTML(name)}:</div><div class="crea-view-value">${formattedVal}</div>`;
                     }
                 });
                 
@@ -608,7 +637,7 @@ document.addEventListener('DOMContentLoaded', function() {
             let isChecked = isSys ? '' : 'checked';
             
             let lbl = document.createElement('label');
-            lbl.innerHTML = `<input type="checkbox" value="${index}" ${isChecked}> ${name}`;
+            lbl.innerHTML = `<input type="checkbox" value="${index}" ${isChecked}> ${escaparHTML(name)}`;
             colDropdown.appendChild(lbl);
         });
 
@@ -940,7 +969,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
         if (format === 'csv') {
             let csvContent = headersArr.join(',') + '\n';
-            dataArr.forEach(r => { csvContent += r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',') + '\n'; });
+            dataArr.forEach(r => { csvContent += r.map(v => `"${neutralizarFormula(v).replace(/"/g, '""')}"`).join(',') + '\n'; });
             const blob = new Blob(["\ufeff", csvContent], { type: 'text/csv;charset=utf-8;' });
             const link = document.createElement("a");
             link.href = URL.createObjectURL(blob); link.download = fileName + ".csv"; link.click();

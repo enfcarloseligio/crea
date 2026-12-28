@@ -17,8 +17,10 @@ class CREA_Admin {
 
     public function ajax_check_slug() {
         check_ajax_referer( 'crea_ajax_nonce', 'security' );
+        if ( ! current_user_can( 'manage_options' ) ) wp_send_json_error( 'Permisos insuficientes.', 403 );
+
         global $wpdb;
-        $slug = sanitize_title( $_POST['slug'] );
+        $slug = isset( $_POST['slug'] ) ? sanitize_title( wp_unslash( $_POST['slug'] ) ) : '';
         $slug = str_replace('-', '_', $slug);
         $table_forms = $wpdb->prefix . 'crea_forms';
         $exists = $wpdb->get_var( $wpdb->prepare( "SELECT id FROM $table_forms WHERE form_slug = %s", $slug ) );
@@ -46,7 +48,18 @@ class CREA_Admin {
         wp_send_json_success('Orden actualizado correctamente.');
     }
 
+    /**
+     * Evita que una hoja de cálculo ejecute como fórmula un texto exportado que empieza con = + - @.
+     */
+    private function neutralizar_formula( $valor ) {
+        $valor = (string) $valor;
+        return ( $valor !== '' && strpos( "=+-@\t\r", $valor[0] ) !== false && ! is_numeric( $valor ) ) ? "'" . $valor : $valor;
+    }
+
     public function process_form_actions() {
+        // admin_init también se ejecuta en admin-ajax.php y admin-post.php, para cualquier usuario
+        if ( ! current_user_can( 'manage_options' ) ) return;
+
         global $wpdb;
         $table_forms = $wpdb->prefix . 'crea_forms';
         $table_audit = $wpdb->prefix . 'crea_audit_log';
@@ -170,7 +183,7 @@ class CREA_Admin {
                         if ($action_label === 'edit_col') $action_label = 'Edición de Variable';
                         if ($action_label === 'delete_col') $action_label = 'Eliminación de Variable';
 
-                        fputcsv($output, array($log['created_at'], $log['user_id'], $username, $name, $action_label, $base_slug, $base_name, $old_final, $new_final));
+                        fputcsv($output, array_map( array( $this, 'neutralizar_formula' ), array($log['created_at'], $log['user_id'], $username, $name, $action_label, $base_slug, $base_name, $old_final, $new_final) ));
                     }
                     fclose($output);
                     exit;

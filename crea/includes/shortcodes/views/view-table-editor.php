@@ -124,7 +124,7 @@ include plugin_dir_path( __FILE__ ) . 'view-table.php';
         </div>
         
         <form action="" method="POST" id="crea-form-edit-<?php echo esc_attr($form['form_slug']); ?>">
-            <?php wp_nonce_field( 'crea_submit_record_' . $form['id'], 'crea_record_nonce' ); ?>
+            <?php wp_nonce_field( 'crea_edit_record_' . $form['id'], 'crea_record_nonce' ); ?>
             <input type="hidden" name="crea_action" value="edit_existing_record">
             <input type="hidden" name="base_id" value="<?php echo esc_attr($form['id']); ?>">
             <input type="hidden" name="record_id" id="crea-input-record-id" value="">
