@@ -5,7 +5,7 @@
 if ( ! defined( 'WPINC' ) ) { die; }
 
 $active_tab = isset( $_GET['tab'] ) ? sanitize_key( $_GET['tab'] ) : 'bases';
-if ( ! in_array( $active_tab, array( 'bases', 'variables', 'auditoria' ), true ) ) $active_tab = 'bases';
+if ( ! in_array( $active_tab, array( 'bases', 'variables', 'permisos', 'auditoria' ), true ) ) $active_tab = 'bases';
 ?>
 
 <div class="wrap">
@@ -15,6 +15,7 @@ if ( ! in_array( $active_tab, array( 'bases', 'variables', 'auditoria' ), true )
 	<h2 class="nav-tab-wrapper" style="margin-bottom: 20px;">
 		<a href="?page=crea-builder&tab=bases" class="nav-tab <?php echo $active_tab == 'bases' ? 'nav-tab-active' : ''; ?>">Mis Bases</a>
 		<a href="?page=crea-builder&tab=variables" class="nav-tab <?php echo $active_tab == 'variables' ? 'nav-tab-active' : ''; ?>">Variables (Columnas)</a>
+		<a href="?page=crea-builder&tab=permisos" class="nav-tab <?php echo $active_tab == 'permisos' ? 'nav-tab-active' : ''; ?>">Permisos</a>
 		<a href="?page=crea-builder&tab=auditoria" class="nav-tab <?php echo $active_tab == 'auditoria' ? 'nav-tab-active' : ''; ?>">Auditoría (Base)</a>
 	</h2>
 

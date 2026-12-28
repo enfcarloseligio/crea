@@ -46,6 +46,18 @@
 **Razón:** un historial con huecos no sirve como evidencia.
 **Consecuencias:** requiere tablas InnoDB. La captura se anota sin copiar los valores, para no duplicar datos personales.
 
+## ADR-010 — Permisos por base, con los generales como respaldo
+
+**Decisión:** cada base puede tener permisos propios por persona o rol; sin ellos se exigen las capacidades generales. El administrador siempre tiene acceso.
+**Razón:** distintos equipos comparten el sitio y no deben ver los datos de los demás.
+**Consecuencias:** en una base con permisos propios, un Editor que no esté en la lista no entra. Si los permisos guardados se dañan, la base se cierra para todos menos los administradores.
+
+## ADR-011 — Las relaciones guardan la clave
+
+**Decisión:** se guarda el identificador del registro maestro y el texto se consulta al mostrarlo. El historial sí guarda el texto de ese momento.
+**Razón:** una copia queda desactualizada y no permite cruzar bases.
+**Consecuencias:** la base maestra no se puede borrar mientras se use, y su liga no cambia cuando ya hay registros.
+
 ## ADR-007 — Historia de Git por versión
 
 **Decisión:** el 2026-12-28 se reorganizó la historia en un commit y una etiqueta por versión.

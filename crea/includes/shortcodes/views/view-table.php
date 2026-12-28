@@ -41,6 +41,12 @@ foreach ( $fields as $f ) {
     if ( $f['field_type'] === 'text_html' ) $campos_html[] = $f['field_slug'];
 }
 
+$relaciones = [];
+foreach ( $fields as $f ) {
+    $config_rel = $f['field_type'] === 'relation' ? ( json_decode( (string) $f['config'], true ) ?: [] ) : [];
+    if ( CREA_Relaciones::es_clave( $config_rel ) ) $relaciones[ $f['field_slug'] ] = $config_rel;
+}
+
 $dynamic_filters = [];
 foreach ( $fields as $f ) {
     $conf = json_decode($f['config'], true) ?: [];
@@ -379,6 +385,7 @@ foreach ( $fields as $f ) {
                     </label>
                 </div>
 
+                <?php if ( CREA_Permisos::puede( 'descargar', $base_id ) ) : ?>
                 <div class="crea-export-group">
                     <span style="font-size:12px; color:#64748b; font-weight:600;">Exportar:</span>
                     <button type="button" class="crea-btn-export" data-format="csv" title="Descargar en formato CSV">CSV</button>
@@ -386,6 +393,7 @@ foreach ( $fields as $f ) {
                     <button type="button" class="crea-btn-export" data-format="pdf" title="Descargar en formato PDF">PDF</button>
                     <button type="button" class="crea-btn-export" data-format="json" title="Descargar datos en formato JSON">JSON</button>
                 </div>
+                <?php endif; ?>
 
                 <div id="crea-pagination-top" class="crea-pagination-controls"></div>
 
@@ -425,6 +433,14 @@ foreach ( $fields as $f ) {
                         foreach ( $campos_html as $campo_html ) {
                             if ( ! empty( $row[$campo_html] ) ) $row[$campo_html] = $this->sanitize_rich_html( $row[$campo_html] );
                         }
+                        // En una relación se muestra el texto actual; el identificador viaja aparte para poder corregirla
+                        $claves = [];
+                        foreach ( $relaciones as $slug_rel => $config_rel ) {
+                            if ( ! isset( $row[$slug_rel] ) || $row[$slug_rel] === '' ) continue;
+                            $claves[$slug_rel] = (string) $row[$slug_rel];
+                            $row[$slug_rel]    = CREA_Relaciones::etiqueta( $config_rel, $row[$slug_rel] );
+                        }
+                        if ( $claves ) $row['#claves'] = $claves;
                         $json_attr = ' data-json="'.$attr_dato( wp_json_encode($row) ).'"';
                     ?>
                     <tr class="crea-data-row"<?php echo $json_attr; ?>>

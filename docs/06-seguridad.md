@@ -8,7 +8,7 @@ Nadie ve ni modifica registros sin una cuenta con permiso, y lo que alguien capt
 
 | Control | Dónde |
 |---|---|
-| Permiso por acción (capturar, consultar, corregir) | `CREA_Shortcodes::puede()` |
+| Permiso por acción y por base (capturar, consultar, corregir, descargar) | `CREA_Permisos::puede()` |
 | Nonce distinto para capturar y para corregir | `process_form_submission()` |
 | Panel, auditoría y AJAX solo para administradores | `class-crea-admin.php` |
 | Consultas preparadas e identificadores limpios | Todo el plugin |
@@ -26,7 +26,7 @@ Nadie ve ni modifica registros sin una cuenta con permiso, y lo que alguien capt
 
 | # | Riesgo | Mitigación prevista |
 |:---:|---|---|
-| 3 | Los permisos son iguales para todas las bases, salvo que se use el filtro | [T-003](08-tareas.md) |
+| 3 | Quitar la descarga solo oculta los botones: quien consulta la tabla recibe los datos en su pantalla | [T-006](08-tareas.md) |
 | 4 | Las librerías externas se cargan de un CDN sin verificar su integridad, y SheetJS sin fijar versión | [T-004](08-tareas.md) |
 | 5 | Desinstalar no borra las tablas: hay que quitarlas a mano | [T-005](08-tareas.md) |
 | 6 | La página entrega todos los registros de la base, con sus columnas internas, a quien puede consultarla | [T-006](08-tareas.md) |
@@ -34,7 +34,7 @@ Nadie ve ni modifica registros sin una cuenta con permiso, y lo que alguien capt
 | 8 | Al codificar o quitar el código de una variable, un fallo en su segunda columna puede no avisarse | [T-013](08-tareas.md) |
 
 > [!WARNING]
-> Mientras siga abierto el riesgo 3 (permisos iguales para todas las bases), no uses CREA para datos personales sensibles, como los de salud. El historial también guarda datos personales: inclúyelo en los plazos de conservación.
+> Antes de guardar datos personales, asigna **permisos propios** a la base, por persona, y comprueba con una cuenta ajena que no entra. El historial también guarda datos personales: inclúyelo en los plazos de conservación.
 
 ## 🌐 Conexiones externas
 

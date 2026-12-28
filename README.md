@@ -4,7 +4,7 @@
 
 **Constructor Relacional de Entornos Analíticos: diseña tus bases de datos en WordPress, captura registros y consúltalos sin escribir SQL.**
 
-![Versión](https://img.shields.io/badge/versi%C3%B3n-0.27.0-0A66C2)
+![Versión](https://img.shields.io/badge/versi%C3%B3n-0.28.0-0A66C2)
 ![Estado](https://img.shields.io/badge/estado-en%20desarrollo-F59E0B)
 ![Licencia](https://img.shields.io/badge/licencia-GPL--2.0--or--later-06B6D4)
 ![PHP](https://img.shields.io/badge/PHP-7.4%2B-777BB4)
@@ -35,12 +35,13 @@ flowchart LR
 - 🔹 **Tabla de consulta:** búsqueda, orden, paginación, elección de columnas, filtros, zona horaria y pantalla completa.
 - 🔹 **Descargas** en CSV, Excel, JSON y PDF, con los filtros aplicados.
 - 🔹 **Datos confiables:** el servidor revisa cada valor y cada registro guarda su historial.
+- 🔹 **Bases conectadas:** un registro se liga con otro de una base maestra y muestra siempre su dato actual.
 - 🔹 **Auditoría de la estructura:** quién creó, editó o borró cada base y variable, con el valor anterior y el nuevo.
 - 🔹 **Colores** del panel y de la tabla pública con vista previa.
 
 ## 📥 Instalación
 
-**Paso 1 — Genera el paquete** (ver [Desarrollo](#-desarrollo)). Queda en `builds/crea-0.27.0.zip`.
+**Paso 1 — Genera el paquete** (ver [Desarrollo](#-desarrollo)). Queda en `builds/crea-0.28.0.zip`.
 
 **Paso 2 — Súbelo** en **Plugins → Añadir nuevo → Subir plugin** y actívalo.
 
@@ -70,7 +71,7 @@ Para actualizar, sube el ZIP nuevo y elige **Reemplazar el actual**. Detalle en 
 | Consultar y corregir registros | Editor |
 | Capturar registros | Colaborador |
 
-Sin una cuenta autorizada, el shortcode solo muestra un aviso. Se puede cambiar con un filtro: [Shortcodes y permisos](docs/11-shortcodes-y-permisos.md).
+Son los permisos generales: cada base puede tener los suyos, por persona o por rol. Sin una cuenta autorizada, el shortcode solo muestra un aviso: [Shortcodes y permisos](docs/11-shortcodes-y-permisos.md).
 
 ## 🔧 Desarrollo
 
@@ -101,8 +102,7 @@ Al terminar muestra la ruta del ZIP y cuántos archivos contiene. Si ya existe u
 
 | Versión | Tema | Estado |
 |---|---|---|
-| 0.1 a 0.27 | Constructor, captura validada, consulta, permisos e historial | ✅ |
-| 0.28 | Permisos por base y relaciones por clave | 🔜 |
+| 0.1 a 0.28 | Constructor, captura validada, consulta, historial, permisos por base y relaciones | ✅ |
 | 0.29 | Importar y exportar | 🔜 |
 | 0.30 y 0.31 | Consultas en el servidor y constructor de tableros | 🔜 |
 | 1.0 | Primera versión para uso real | 🔜 |

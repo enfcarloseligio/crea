@@ -72,6 +72,7 @@ class CREA_DB {
 			data_source text DEFAULT '',
 			description text DEFAULT '',
 			audit_records tinyint(1) DEFAULT 1,
+			permisos longtext,
 			created_by bigint(20) unsigned DEFAULT 0,
 			updated_by bigint(20) unsigned DEFAULT 0,
 			created_at datetime DEFAULT '0000-00-00 00:00:00' NOT NULL,

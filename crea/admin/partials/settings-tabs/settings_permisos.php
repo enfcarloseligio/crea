@@ -8,5 +8,6 @@ if ( ! defined( 'WPINC' ) ) { die; }
 	<div class="crea-card-header">
 		<h2>Permisos y Accesos</h2>
 	</div>
-	<p>Define qué Roles de Usuario (Administrador, Editor, Suscriptor) pueden crear bases, editar registros o eliminar datos.</p>
+	<p>Los permisos se asignan en cada base. Solo los administradores crean bases, cambian su estructura y reparten permisos.</p>
+	<p><a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=crea-builder&tab=permisos' ) ); ?>">Ir a los permisos por base</a></p>
 </div>

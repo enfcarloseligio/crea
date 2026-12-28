@@ -42,26 +42,10 @@ class CREA_Shortcodes {
     }
 
     /**
-     * Indica si el usuario actual puede realizar una acción sobre una base.
-     *
-     * Capacidades por omisión: capturar, desde Colaborador (edit_posts); consultar y editar, desde
-     * Editor (edit_others_posts). El filtro 'crea_capacidad_requerida' permite exigir otra capacidad
-     * por acción o por base.
-     *
-     * @param string $accion  'capturar', 'consultar' o 'editar'.
-     * @param int    $base_id Identificador de la base de datos.
-     * @return bool
+     * Permiso del usuario actual sobre una base. Las reglas están en CREA_Permisos.
      */
     public static function puede( $accion, $base_id ) {
-        $capacidades = array(
-            'capturar'  => 'edit_posts',
-            'consultar' => 'edit_others_posts',
-            'editar'    => 'edit_others_posts',
-        );
-        if ( ! isset( $capacidades[ $accion ] ) || ! is_user_logged_in() ) return false;
-
-        $capacidad = apply_filters( 'crea_capacidad_requerida', $capacidades[ $accion ], $accion, (int) $base_id );
-        return is_string( $capacidad ) && $capacidad !== '' && current_user_can( $capacidad );
+        return CREA_Permisos::puede( $accion, $base_id );
     }
 
     /**
@@ -136,7 +120,7 @@ class CREA_Shortcodes {
 
             $preparado = CREA_Registros::preparar( $fields, $recibido, $actual, array(
                 'html'     => function( $html ) { return $this->sanitize_rich_html( $html ); },
-                'relacion' => function( $config ) use ( $base_id ) { return $this->opciones_relacion( $config, $base_id ); },
+                'relacion' => function( $config ) use ( $base_id ) { return array_map( 'strval', array_keys( CREA_Relaciones::opciones( $config, $base_id ) ) ); },
             ) );
             if ( $preparado['errores'] ) {
                 $this->dejar_pendiente( $base_id, $record_id, $fields, $recibido, $preparado['errores'], 'No se guardó. Corrige estos datos y vuelve a intentarlo:' );
@@ -370,45 +354,6 @@ class CREA_Shortcodes {
         }, $clean_html );
 
         return $clean_html;
-    }
-
-    /**
-     * Opciones de una variable de relación: los valores distintos de una variable de la base maestra.
-     *
-     * Las ve quien capture en la base, aunque no pueda consultar la maestra. El filtro
-     * 'crea_opciones_relacion' permite reducirlas o vaciarlas.
-     *
-     * @param array $config  Ajustes de la variable.
-     * @param int   $base_id Base en la que se captura.
-     * @return string[]
-     */
-    private function opciones_relacion( $config, $base_id ) {
-        global $wpdb;
-        $maestra = isset( $config['rel_base'] ) ? (string) $config['rel_base'] : '';
-        $columna = isset( $config['rel_field'] ) ? sanitize_key( $config['rel_field'] ) : '';
-        $campo   = isset( $config['rel_cond_field'] ) ? sanitize_key( $config['rel_cond_field'] ) : '';
-        $valor   = isset( $config['rel_cond_value'] ) ? (string) $config['rel_cond_value'] : '';
-        if ( $maestra === '' || $columna === '' ) return array();
-
-        // Solo se consultan bases y variables registradas: sus nombres forman parte del SQL
-        $maestra_id = (int) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$wpdb->prefix}crea_forms WHERE form_slug = %s", $maestra ) );
-        if ( ! $maestra_id ) return array();
-        $variables = $wpdb->get_col( $wpdb->prepare( "SELECT field_slug FROM {$wpdb->prefix}crea_fields WHERE form_id = %d", $maestra_id ) );
-        $variables[] = 'id';
-        $con_condicion = $campo !== '' && $valor !== '';
-        foreach ( $con_condicion ? array( $columna, $campo ) : array( $columna ) as $nombre ) {
-            if ( ! in_array( $nombre, $variables, true ) || ! preg_match( '/^[a-z0-9_]+$/', $nombre ) ) return array();
-        }
-        if ( ! preg_match( '/^[a-z0-9_]+$/', $maestra ) ) return array();
-
-        $tabla = $wpdb->prefix . 'crea_data_' . $maestra;
-        $sql   = "SELECT DISTINCT `$columna` FROM `$tabla`";
-        if ( $con_condicion ) $sql .= $wpdb->prepare( " WHERE `$campo` = %s", $valor );
-        $opciones = array_filter( (array) $wpdb->get_col( $sql . " ORDER BY `$columna` ASC" ), function( $opcion ) {
-            return $opcion !== null && $opcion !== '';
-        } );
-
-        return array_map( 'strval', (array) apply_filters( 'crea_opciones_relacion', array_values( $opciones ), $config, (int) $base_id ) );
     }
 
     /**

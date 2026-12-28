@@ -12,7 +12,7 @@
 | Menú desplegable | `select` | `VARCHAR(255)` | Opciones, valor inicial y código |
 | Botones de radio | `radio` | `VARCHAR(255)` | Opciones, valor inicial y código |
 | Casillas | `checkbox` | `TEXT`, separadas por comas | Opciones, valores iniciales y código |
-| Relación | `relation` | `VARCHAR(255)` | Base, variable y condición |
+| Relación | `relation` | `BIGINT`, el identificador | Base, variable, distintivo y condición |
 
 Los tamaños son los iniciales; cambian con los ajustes. Toda variable puede ser **obligatoria** y **filtrable**.
 
@@ -32,7 +32,16 @@ Los tamaños son los iniciales; cambian con los ajustes. Toda variable puede ser
 
 ## 🔗 Relaciones
 
-Una relación muestra como opciones los valores distintos de una variable de otra base, con una condición opcional. Se guarda **una copia del texto**: si después cambia en la base de origen, el registro conserva el anterior.
+Una relación liga cada registro con uno de otra base, la **maestra**. Se definen:
+
+1. **Base maestra**, por ejemplo Escuelas.
+2. **Variable a extraer:** lo que se muestra, como el nombre.
+3. **Variable que la distingue**, opcional: aparece al lado, como la clave. Evita confundir registros con el mismo nombre.
+4. **Condición**, opcional: qué registros se ofrecen, por ejemplo solo los vigentes.
+
+Se guarda el identificador del registro maestro y se muestra **su dato actual**. Un registro ya ligado se sigue leyendo aunque deje de cumplir la condición.
+
+Las relaciones anteriores a la 0.28.0 que ya tenían registros guardan una copia del texto, que no se actualiza.
 
 > [!IMPORTANT]
 > Quien captura ve **todos** los valores de la variable elegida, aunque no pueda consultar la base maestra. No relaciones variables con datos personales; para limitarlas usa el filtro `crea_opciones_relacion`.

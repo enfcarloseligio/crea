@@ -33,6 +33,11 @@ if ($selected_base_id > 0) {
     $variables = $wpdb->get_results($wpdb->prepare("SELECT * FROM $table_fields WHERE form_id = %d ORDER BY field_order ASC, id ASC", $selected_base_id), ARRAY_A);
 }
 
+$variables_por_base = [];
+foreach ( (array) $wpdb->get_results( "SELECT b.form_slug, v.field_slug, v.field_name FROM $table_fields v INNER JOIN $table_forms b ON b.id = v.form_id WHERE v.is_system = 0 ORDER BY v.field_order ASC", ARRAY_A ) as $fila ) {
+    $variables_por_base[ $fila['form_slug'] ][] = [ 'slug' => $fila['field_slug'], 'nombre' => $fila['field_name'] ];
+}
+
 $msg = isset($_GET['msg']) ? sanitize_text_field($_GET['msg']) : '';
 if ( $msg === 'var_created' ) echo '<div class="notice notice-success is-dismissible"><p>Variable creada y columna añadida a la tabla exitosamente.</p></div>';
 if ( $msg === 'var_updated' ) echo '<div class="notice notice-success is-dismissible"><p>Configuración de la variable actualizada correctamente.</p></div>';
@@ -46,6 +51,8 @@ $human_types = [
     'relation' => 'Base Relacional'
 ];
 ?>
+
+<datalist id="crea-variables-maestra"></datalist>
 
 <div class="crea-card" style="border-top: 4px solid var(--crea-ink);">
     <div class="crea-card-header">
@@ -237,22 +244,19 @@ $human_types = [
                                 
                                 <div style="margin-top: 15px;">
                                     <label style="font-weight: 600; font-size: 13px;">2. Variable a extraer:</label>
-                                    <input type="text" name="rel_field_slug" id="rel_field_slug" style="width: 100%; margin-top: 4px;" placeholder="Slug de la variable maestra">
+                                    <input type="text" name="rel_field_slug" id="rel_field_slug" list="crea-variables-maestra" style="width: 100%; margin-top: 4px;" placeholder="Slug de la variable maestra">
                                 </div>
 
                                 <div style="margin-top: 15px; padding-top: 15px; border-top: 1px dashed #cbd5e1;">
-                                    <label style="font-weight: 600; font-size: 13px;">3. Formato de Salida (Visualización):</label>
-                                    <select name="rel_output_format" id="rel_output_format" style="width: 100%; margin-top: 4px;">
-                                        <option value="select">Menú Desplegable</option>
-                                        <option value="radio">Botones de Radio</option>
-                                        <option value="checkbox">Casillas de Verificación (Múltiple)</option>
-                                    </select>
+                                    <label for="rel_extra" style="font-weight: 600; font-size: 13px;">3. Variable que la distingue (opcional):</label>
+<input type="text" name="rel_extra" id="rel_extra" list="crea-variables-maestra" style="width: 100%; margin-top: 4px;" placeholder="Por ejemplo, la clave">
+<p class="description">Se muestra junto a la variable, para no confundir registros con el mismo nombre.</p>
                                 </div>
 
                                 <div style="margin-top: 15px; padding-top: 15px; border-top: 1px dashed #cbd5e1;">
                                     <label style="font-weight: 600; font-size: 13px;">4. Condicional de Filtrado (Opcional):</label>
                                     <div style="display: flex; gap: 5px; align-items: center; margin-top: 4px;">
-                                        <input type="text" name="rel_cond_field" id="rel_cond_field" style="width: 120px; font-size: 12px;" placeholder="Variable"> = 
+                                        <input type="text" name="rel_cond_field" id="rel_cond_field" list="crea-variables-maestra" style="width: 120px; font-size: 12px;" placeholder="Variable"> = 
                                         <input type="text" name="rel_cond_value" id="rel_cond_value" style="width: 80px; font-size: 12px;" placeholder="Valor">
                                     </div>
                                 </div>
@@ -541,22 +545,19 @@ $human_types = [
                             
                             <div style="margin-top: 15px;">
                                 <label style="font-weight: 600; font-size: 13px;">2. Variable a extraer:</label>
-                                <input type="text" name="edit_rel_field_slug" id="edit_rel_field_slug" style="width: 100%; margin-top: 4px;">
+                                <input type="text" name="edit_rel_field_slug" id="edit_rel_field_slug" list="crea-variables-maestra" style="width: 100%; margin-top: 4px;">
                             </div>
 
                             <div style="margin-top: 15px; padding-top: 15px; border-top: 1px dashed #cbd5e1;">
-                                <label style="font-weight: 600; font-size: 13px;">3. Formato de Salida (Visualización):</label>
-                                <select name="edit_rel_output_format" id="edit_rel_output_format" style="width: 100%; margin-top: 4px;">
-                                    <option value="select">Menú Desplegable</option>
-                                    <option value="radio">Botones de Radio</option>
-                                    <option value="checkbox">Casillas de Verificación (Múltiple)</option>
-                                </select>
+                                <label for="edit_rel_extra" style="font-weight: 600; font-size: 13px;">3. Variable que la distingue (opcional):</label>
+<input type="text" name="edit_rel_extra" id="edit_rel_extra" list="crea-variables-maestra" style="width: 100%; margin-top: 4px;" placeholder="Por ejemplo, la clave">
+<p class="description">Se muestra junto a la variable, para no confundir registros con el mismo nombre.</p>
                             </div>
 
                             <div style="margin-top: 15px; padding-top: 15px; border-top: 1px dashed #cbd5e1;">
                                 <label style="font-weight: 600; font-size: 13px;">4. Condicional de Filtrado (Opcional):</label>
                                 <div style="display: flex; gap: 5px; align-items: center; margin-top: 4px;">
-                                    <input type="text" name="edit_rel_cond_field" id="edit_rel_cond_field" style="width: 120px; font-size: 12px;" placeholder="Variable"> = 
+                                    <input type="text" name="edit_rel_cond_field" id="edit_rel_cond_field" list="crea-variables-maestra" style="width: 120px; font-size: 12px;" placeholder="Variable"> = 
                                     <input type="text" name="edit_rel_cond_value" id="edit_rel_cond_value" style="width: 80px; font-size: 12px;" placeholder="Valor">
                                 </div>
                             </div>
@@ -869,12 +870,24 @@ document.addEventListener('DOMContentLoaded', function() {
                 // ☀️ Carga de Relaciones
                 if (parsedConfig.rel_base) document.getElementById('edit_rel_base_slug').value = parsedConfig.rel_base;
                 if (parsedConfig.rel_field) document.getElementById('edit_rel_field_slug').value = parsedConfig.rel_field;
-                if (parsedConfig.rel_output_format) document.getElementById('edit_rel_output_format').value = parsedConfig.rel_output_format;
+                if (parsedConfig.rel_extra) document.getElementById('edit_rel_extra').value = parsedConfig.rel_extra;
                 if (parsedConfig.rel_cond_field) document.getElementById('edit_rel_cond_field').value = parsedConfig.rel_cond_field;
                 if (parsedConfig.rel_cond_value) document.getElementById('edit_rel_cond_value').value = parsedConfig.rel_cond_value;
             }
 
             document.getElementById('crea-edit-var-modal').style.display = 'block';
+        });
+    });
+
+    // Sugiere las variables de la base maestra elegida
+    const variablesPorBase = <?php echo wp_json_encode( $variables_por_base, JSON_HEX_TAG | JSON_HEX_AMP ); ?>;
+    const sugerencias = document.getElementById('crea-variables-maestra');
+    ['rel_', 'edit_rel_'].forEach(prefijo => {
+        ['field_slug', 'extra', 'cond_field'].forEach(campo => {
+            document.getElementById(prefijo + campo).addEventListener('focus', () => {
+                const base = document.getElementById(prefijo + 'base_slug').value;
+                sugerencias.replaceChildren(...(variablesPorBase[base] || []).map(v => new Option(v.nombre, v.slug)));
+            });
         });
     });
 

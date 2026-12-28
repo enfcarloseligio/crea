@@ -79,6 +79,7 @@ $action_labels = [
     'delete'      => '<span class="dashicons dashicons-trash" style="color:var(--crea-danger);"></span> Eliminación de Base',
     'add_col'     => '<span class="dashicons dashicons-plus-alt2" style="color:#16A34A;"></span> Creación de Variable',
     'edit_col'    => '<span class="dashicons dashicons-admin-generic" style="color:var(--crea-warning);"></span> Edición de Variable',
+    'update_perms' => '<span class="dashicons dashicons-lock" style="color:var(--crea-warning);"></span> Cambio de Permisos',
     'delete_col'  => '<span class="dashicons dashicons-trash" style="color:var(--crea-danger);"></span> Eliminación de Variable', // Añadido para el evento de borrado
 ];
 
@@ -182,6 +183,7 @@ if ( !empty($selected_slug) ) {
                         <optgroup label="Bases de Datos">
                             <option value="create" <?php selected($filter_action, 'create'); ?>>Creación de Base</option>
                             <option value="update_meta" <?php selected($filter_action, 'update_meta'); ?>>Edición de Base</option>
+                            <option value="update_perms" <?php selected($filter_action, 'update_perms'); ?>>Cambio de Permisos</option>
                             <option value="delete" <?php selected($filter_action, 'delete'); ?>>Eliminación de Base</option>
                         </optgroup>
                         <optgroup label="Estructura (Variables)">
@@ -267,7 +269,7 @@ if ( !empty($selected_slug) ) {
                             <div style="font-weight: 600;"><?php echo esc_html($user_snap['name']); ?></div>
                             <div style="opacity: 0.7; font-family: monospace;">@<?php echo esc_html($user_snap['username']); ?> (ID: <?php echo esc_html($user_snap['ID']); ?>)</div>
                         </td>
-                        <td style="font-size: 13px; font-weight: 600;"><?php echo esc_html( $action_label ); ?></td>
+                        <td style="font-size: 13px; font-weight: 600;"><?php echo wp_kses( $action_label, array( 'span' => array( 'class' => true, 'style' => true ) ) ); ?></td>
                         <td style="font-size: 13px;">
                             <?php if ( !empty($diffs) ) : ?>
                                 <ul style="margin: 0; padding-left: 15px; list-style-type: square;">

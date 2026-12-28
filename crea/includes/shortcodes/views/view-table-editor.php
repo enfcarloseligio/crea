@@ -180,13 +180,13 @@ include plugin_dir_path( __FILE__ ) . 'view-table.php';
                             case 'select':
                             case 'relation':
                                 $options = $field['field_type'] === 'relation'
-                                    ? $this->opciones_relacion( $config, $base_id )
-                                    : ( isset($config['options']) ? explode("\n", $config['options']) : [] );
+                                    ? CREA_Relaciones::opciones( $config, $base_id )
+                                    : ( isset($config['options']) ? array_map( 'trim', explode("\n", $config['options']) ) : [] );
+                                if ( $field['field_type'] !== 'relation' ) $options = $options ? array_combine( $options, $options ) : [];
                                 echo '<select name="'.$name_attr.'" id="edit_'.esc_attr($field['field_slug']).'" '.$is_req.'>';
                                 echo '<option value="">-- Seleccionar --</option>';
-                                foreach($options as$opt) {
-                                    $opt = trim($opt);
-                                    if($opt !== '') echo '<option value="'.esc_attr($opt).'">'.esc_html($opt).'</option>';
+                                foreach ( $options as $valor_op => $texto_op ) {
+                                    if ( (string) $valor_op !== '' ) echo '<option value="'.esc_attr($valor_op).'">'.esc_html($texto_op).'</option>';
                                 }
                                 echo '</select>';
                                 break;
@@ -238,7 +238,8 @@ document.addEventListener('DOMContentLoaded', function() {
     const inputRecordId = document.getElementById('crea-input-record-id');
 
     // Motor de asignación de valores para edición
-    function openEditModal(recordId, rowData) {
+    // «etiquetas» trae el texto visible de cada dato: en una relación, lo guardado es un identificador
+    function openEditModal(recordId, rowData, etiquetas = rowData) {
         displayFolio.textContent = recordId;
         inputRecordId.value = recordId;
         document.getElementById('crea-input-version').value = rowData.updated_at || '';
@@ -256,7 +257,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 // Un valor que ya no está en el catálogo se conserva como opción para no perderlo al guardar
                 const texto = value === null || value === undefined ? '' : String(value);
                 if (inputs[0].tagName === 'SELECT' && texto !== '' && !Array.from(inputs[0].options).some(o => o.value === texto)) {
-                    inputs[0].add(new Option(texto, texto));
+                    inputs[0].add(new Option(etiquetas[key] || texto, texto));
                 }
                 inputs[0].value = texto;
             }
@@ -288,7 +289,7 @@ document.addEventListener('DOMContentLoaded', function() {
             // Quita los avisos de un envío anterior
             modal.querySelectorAll('.crea-aviso-errores, .crea-error-campo').forEach(aviso => aviso.remove());
             modal.querySelectorAll('[aria-invalid]').forEach(campo => { campo.removeAttribute('aria-invalid'); campo.removeAttribute('aria-describedby'); });
-            openEditModal(recordId, rowData);
+            openEditModal(recordId, { ...rowData, ...(rowData['#claves'] || {}) }, rowData);
         }
     });
 
@@ -300,7 +301,7 @@ document.addEventListener('DOMContentLoaded', function() {
         const filas = window.creaFilas ? window.creaFilas[<?php echo intval($base_id); ?>] : [];
         const fila = (filas || []).map(f => JSON.parse(f.getAttribute('data-json'))).find(f => Number(f.id) === registro);
         if (fila) {
-            openEditModal(registro, { ...fila, ...valores });
+            openEditModal(registro, { ...fila, ...(fila['#claves'] || {}), ...valores }, fila);
             for (const [slug, mensaje] of Object.entries(errores)) {
                 const campo = formEdit.querySelector(`[name="crea_data[${slug}]"], [name="crea_data[${slug}][]"]`);
                 if (!campo) continue;

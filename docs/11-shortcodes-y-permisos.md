@@ -16,9 +16,21 @@
 
 Quien no tenga permiso ve un aviso para iniciar sesión, y el servidor también rechaza el envío.
 
-## 🔐 Cambiar el permiso
+## 🔐 Permisos por base
 
-El filtro `crea_capacidad_requerida` recibe la capacidad, la acción (`capturar`, `consultar` o `editar`) y el número de la base. Ejemplo: que cualquier usuario con sesión capture en la base 5.
+En **CREA Builder → Permisos**, elige la base y **Permisos propios de esta base**. Para cada acción (capturar, consultar, corregir, descargar) agrega personas, roles o ambos.
+
+- Los administradores siempre tienen acceso.
+- Las personas elegidas solo necesitan una cuenta, aunque sean Suscriptores.
+- Una acción sin nadie elegido queda solo para administradores.
+- Quien corrige también ve el historial.
+
+> [!IMPORTANT]
+> Para datos personales elige **personas**, no roles: quien reciba ese rol después entraría sin que nadie lo decida.
+
+## 🧑‍💻 Cambiar los permisos generales
+
+El filtro `crea_capacidad_requerida` recibe la capacidad, la acción (`capturar`, `consultar`, `editar` o `descargar`) y el número de la base. Ejemplo: que cualquier usuario con sesión capture en la base 5.
 
 ```php
 add_filter( 'crea_capacidad_requerida', function ( $capacidad, $accion, $base_id ) {
@@ -30,6 +42,8 @@ add_filter( 'crea_capacidad_requerida', function ( $capacidad, $accion, $base_id
 ```
 
 Siempre se exige haber iniciado sesión, aunque el filtro devuelva una capacidad menor.
+
+No se aplica a las bases con permisos propios. Para decidir en cualquier caso, `crea_puede` recibe el resultado, la acción y la base; no puede quitarle el acceso a un administrador.
 
 ## 🎬 Videos incrustados
 

@@ -210,8 +210,8 @@ $front_colors = wp_parse_args( get_option( 'crea_front_colors', [] ), $default_f
                                     echo '<option value="'.esc_attr($opt).'" '.$sel.'>'.esc_html($opt).'</option>';
                                 }
                             } else {
-                                foreach ( $this->opciones_relacion( $config, $base_id ) as $opt ) {
-                                    echo '<option value="'.esc_attr($opt).'">'.esc_html($opt).'</option>';
+                                foreach ( CREA_Relaciones::opciones( $config, $base_id ) as $valor_rel => $texto_rel ) {
+                                    echo '<option value="'.esc_attr($valor_rel).'">'.esc_html($texto_rel).'</option>';
                                 }
                             }
                             echo '</select>';

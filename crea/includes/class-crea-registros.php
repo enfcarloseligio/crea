@@ -37,7 +37,7 @@ class CREA_Registros {
 	 * @param array      $variables Filas de crea_fields que no son del sistema.
 	 * @param array      $recibido  Valores por identificador, sin diagonales.
 	 * @param array|null $actual    Registro guardado, si se corrige.
-	 * @param array      $apoyos    'html' => limpia HTML; 'relacion' => opciones de una relación.
+	 * @param array      $apoyos    'html' => limpia HTML; 'relacion' => valores que admite una relación.
 	 * @return array{datos: array, errores: array} Columnas a guardar y errores por identificador.
 	 */
 	public static function preparar( $variables, $recibido, $actual, $apoyos ) {
@@ -157,6 +157,12 @@ class CREA_Registros {
 			$antes = isset( $actual[ $slug ] ) ? (string) $actual[ $slug ] : '';
 			$nuevo = (string) $datos[ $slug ];
 			if ( self::es_igual( $variable['field_type'], $nuevo, $antes ) ) continue;
+			if ( $variable['field_type'] === 'relation' ) {
+				// El historial guarda el nombre de ese momento, no el identificador
+				$config = json_decode( (string) $variable['config'], true ) ?: array();
+				$antes  = CREA_Relaciones::etiqueta( $config, $antes );
+				$nuevo  = CREA_Relaciones::etiqueta( $config, $nuevo );
+			}
 			$cambios[] = array( 'variable' => $slug, 'nombre' => $variable['field_name'], 'antes' => $antes, 'despues' => $nuevo );
 		}
 		return $cambios;

@@ -27,10 +27,12 @@ crea/                      ← repositorio
     │   ├── class-crea-admin.php       ← menú, acciones del panel, AJAX y auditoría
     │   ├── assets/                    ← CSS y JavaScript del panel
     │   └── partials/
-    │       ├── builder-tabs/          ← Mis Bases, Variables y Auditoría
+    │       ├── builder-tabs/          ← Mis Bases, Variables, Permisos y Auditoría
     │       └── settings-tabs/         ← General, Apariencia y Permisos
     └── includes/
         ├── class-crea.php             ← carga el panel
+        ├── class-crea-permisos.php    ← quién puede hacer qué en cada base
+        ├── class-crea-relaciones.php  ← ligas entre bases
         ├── class-crea-registros.php   ← validación, guardado e historial
         ├── class-crea-db.php          ← tablas maestras y comprobaciones de estructura
         └── shortcodes/
@@ -39,7 +41,7 @@ crea/                      ← repositorio
 ```
 
 > [!NOTE]
-> Estos archivos existen **vacíos**, reservados desde el inicio: `uninstall.php`, `api/class-crea-api.php`, `public/`, `includes/class-crea-{loader,i18n,schema}.php`, `admin/partials/crea-dashboard.php` y `admin/partials/tables/class-crea-list.php`. Las pestañas General y Permisos solo muestran un texto.
+> Estos archivos existen **vacíos**, reservados desde el inicio: `uninstall.php`, `api/class-crea-api.php`, `public/`, `includes/class-crea-{loader,i18n,schema}.php`, `admin/partials/crea-dashboard.php` y `admin/partials/tables/class-crea-list.php`. La pestaña General de Configuración solo muestra un texto.
 
 ## 🗄️ Datos
 
@@ -47,7 +49,7 @@ crea/                      ← repositorio
 
 | Tabla | Contenido |
 |---|---|
-| `{p}crea_forms` | Una fila por base: nombre, identificador, año, fecha de corte, fuente y comentarios |
+| `{p}crea_forms` | Una fila por base: nombre, identificador, año, fecha de corte, fuente, comentarios y permisos (JSON; vacío = generales) |
 | `{p}crea_fields` | Una fila por variable: nombre, identificador, tipo, obligatoria, ajustes (JSON) y orden |
 | `{p}crea_audit_log` | Cambios de estructura, con una copia del usuario y del valor anterior y nuevo |
 | `{p}crea_historial` | Cambios de los registros: valor anterior y nuevo, usuario y fecha |

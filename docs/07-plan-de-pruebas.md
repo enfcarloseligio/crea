@@ -1,7 +1,7 @@
 # 🧪 Plan de pruebas
 
 > [!NOTE]
-> Casilla marcada = comprobado en la 0.27.0, con WordPress 7.2 y PHP 8.4 en un sitio de prueba.
+> Casilla marcada = comprobado en la 0.28.0, con WordPress 7.2 y PHP 8.4 en un sitio de prueba.
 
 ## 🧱 Constructor
 
@@ -28,6 +28,8 @@
 - [x] Una opción retirada del catálogo se conserva si no se toca.
 - [x] Corregir un registro que no existe muestra un aviso.
 - [x] La relación conserva su valor al corregir, aunque ya no esté en el catálogo.
+- [x] Si cambia el nombre en la base maestra, los registros ligados muestran el nuevo.
+- [x] No se puede borrar una base ni una variable de la que depende otra.
 - [x] Los códigos de las opciones coinciden con el catálogo.
 - [ ] El editor HTML conserva negritas, colores, listas y tablas.
 
@@ -45,6 +47,8 @@
 - [x] Sin sesión o como Suscriptor, los tres shortcodes solo muestran un aviso.
 - [x] Un Colaborador captura, pero no consulta ni corrige.
 - [x] El nonce de captura no sirve para corregir.
+- [x] Con permisos propios, solo entran las personas y roles elegidos; un Editor ajeno a la lista no entra.
+- [x] Los permisos de una base no afectan a otra, y sin permiso de descarga no aparecen los botones.
 - [x] Código escrito en un campo de texto o en el editor HTML no se ejecuta al abrir el registro.
 - [x] Los `iframe` de dominios no autorizados se eliminan.
 - [x] Una celda que empieza con `=` se descarga como texto en el CSV.

@@ -6,6 +6,21 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/
 
 ## [Sin publicar]
 
+## [0.28.0] - 2026-12-28
+
+### Añadido
+- **Permisos por base**, en la pestaña **Permisos**: quién captura, consulta, corrige y descarga, por persona o por rol. Una base sin permisos propios sigue usando los generales. Cada cambio queda en la auditoría.
+- **Relaciones por clave:** el registro queda ligado al de la base maestra; si allá se corrige el nombre, se actualiza en todas partes.
+- Variable que distingue registros con el mismo nombre: «Escuela de Enfermería · 09PSU0001X».
+- Sugerencias con las variables de la base maestra al definir una relación.
+- Filtro `crea_puede`.
+
+### Cambiado
+- No se puede borrar una base o variable, ni cambiar su identificador, mientras otra base dependa de ella.
+- Las relaciones que ya tenían registros conservan su copia de texto; las nuevas y las que no tienen registros usan la clave.
+- El filtro `crea_opciones_relacion` recibe las opciones como valor guardado => texto visible.
+- El campo «Formato de salida» de las relaciones, que no tenía efecto, se retiró.
+
 ## [0.27.0] - 2026-12-28
 
 ### Añadido

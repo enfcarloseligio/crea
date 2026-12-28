@@ -13,6 +13,7 @@ class CREA_Admin {
         add_action( 'admin_init', array( $this, 'process_form_actions' ) );
         add_action( 'wp_ajax_crea_check_slug', array( $this, 'ajax_check_slug' ) );
         add_action( 'wp_ajax_crea_reorder_vars', array( $this, 'ajax_reorder_vars' ) );
+        add_action( 'wp_ajax_crea_buscar_usuarios', array( $this, 'ajax_buscar_usuarios' ) );
     }
 
     public function ajax_check_slug() {
@@ -25,6 +26,25 @@ class CREA_Admin {
         $table_forms = $wpdb->prefix . 'crea_forms';
         $exists = $wpdb->get_var( $wpdb->prepare( "SELECT id FROM $table_forms WHERE form_slug = %s", $slug ) );
         wp_send_json( array( 'exists' => (bool) $exists, 'sanitized' => $slug ) );
+    }
+
+    /**
+     * Busca personas para asignarles permisos sobre una base.
+     */
+    public function ajax_buscar_usuarios() {
+        check_ajax_referer( 'crea_ajax_nonce', 'security' );
+        if ( ! current_user_can( 'manage_options' ) ) wp_send_json_error( 'Permisos insuficientes.', 403 );
+
+        $termino = isset( $_POST['termino'] ) ? sanitize_text_field( wp_unslash( $_POST['termino'] ) ) : '';
+        if ( mb_strlen( $termino ) < 2 ) wp_send_json_success( array() );
+
+        $usuarios = get_users( array(
+            'search' => '*' . $termino . '*', 'search_columns' => array( 'user_login', 'user_email', 'display_name' ),
+            'number' => 20, 'orderby' => 'display_name', 'fields' => array( 'ID', 'display_name', 'user_login' ),
+        ) );
+        wp_send_json_success( array_map( function( $u ) {
+            return array( 'id' => (int) $u->ID, 'text' => $u->display_name . ' (' . $u->user_login . ')' );
+        }, $usuarios ) );
     }
 
     public function ajax_reorder_vars() {
@@ -99,7 +119,6 @@ class CREA_Admin {
             case 'text_short':
             case 'select':
             case 'radio':
-            case 'relation':
                 return 'VARCHAR(' . $entero( 'max_length', 255, 1, 255 ) . ')';
             case 'num_discrete':
                 return 'DECIMAL(' . $entero( 'digits', 20, 1, 65 ) . ', 0)';
@@ -107,6 +126,8 @@ class CREA_Admin {
                 $decimales = isset( $config['decimals'] ) ? max( 0, min( 30, (int) $config['decimals'] ) ) : 8;
                 $enteros   = $entero( 'integers', 20, 1, 65 - $decimales );
                 return 'DECIMAL(' . ( $enteros + $decimales ) . ', ' . $decimales . ')';
+            case 'relation':
+                return CREA_Relaciones::es_clave( $config ) ? 'BIGINT(20) UNSIGNED' : 'VARCHAR(255)';
             case 'date':
                 return 'DATE';
             case 'time':
@@ -149,7 +170,7 @@ class CREA_Admin {
             'options' => 'Opciones de Catálogo', 'default' => 'Selección por Defecto', 
             'id_type' => 'Tipo de Codificación', 'manual_codes' => 'Códigos Manuales', 
             'rel_base' => 'Base Maestra', 'rel_field' => 'Variable a Extraer', 
-            'rel_output_format' => 'Formato de Salida (Visualización)',
+            'rel_extra' => 'Variable que la distingue', 'rel_modo' => 'Modo de relación',
             'rel_cond_field' => 'Campo Condicional', 'rel_cond_value' => 'Valor Condicional',
             'is_filterable' => 'Filtro Analítico Habilitado'
         ];
@@ -220,6 +241,7 @@ class CREA_Admin {
                         if ($action_label === 'delete') $action_label = 'Eliminación de Base';
                         if ($action_label === 'add_col') $action_label = 'Creación de Variable';
                         if ($action_label === 'edit_col') $action_label = 'Edición de Variable';
+                        if ($action_label === 'update_perms') $action_label = 'Cambio de Permisos';
                         if ($action_label === 'delete_col') $action_label = 'Eliminación de Variable';
 
                         fputcsv($output, array_map( array( $this, 'neutralizar_formula' ), array($log['created_at'], $log['user_id'], $username, $name, $action_label, $base_slug, $base_name, $old_final, $new_final) ), ',', '"', '\\');
@@ -335,6 +357,8 @@ class CREA_Admin {
             $old_data = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM $table_forms WHERE id = %d", $id ), ARRAY_A );
             if ( ! $old_data || $old_data['form_slug'] === '' ) wp_die( 'Base de datos no encontrada.' );
             $slug = $old_data['form_slug'];
+            $usos = CREA_Relaciones::en_uso( $slug );
+            if ( $usos ) wp_die( esc_html( 'No se puede eliminar: otras bases dependen de esta (' . implode( '; ', $usos ) . '). Quita antes esas relaciones.' ), '', array( 'back_link' => true ) );
             $base_name = $old_data['form_name'];
             
             $diff = array();
@@ -419,9 +443,12 @@ class CREA_Admin {
             } elseif ($field_type === 'relation') {
                 $config['rel_base'] = sanitize_text_field($post['rel_base_slug']);
                 $config['rel_field'] = sanitize_text_field($post['rel_field_slug']);
-                $config['rel_output_format'] = sanitize_text_field($post['rel_output_format']); // ☀️ NUEVO
+                $config['rel_extra'] = isset($post['rel_extra']) ? sanitize_key($post['rel_extra']) : '';
+                $config['rel_modo'] = 'clave';
                 $config['rel_cond_field'] = sanitize_text_field($post['rel_cond_field']);
                 $config['rel_cond_value'] = sanitize_text_field($post['rel_cond_value']);
+                $error_rel = CREA_Relaciones::error_config( $config );
+                if ( $error_rel !== '' ) wp_die( esc_html( $error_rel ), '', array( 'back_link' => true ) );
             }
 
             foreach($config as $k => $v) {
@@ -523,6 +550,9 @@ class CREA_Admin {
                 $new_slug = str_replace('-', '_', sanitize_title($post['edit_field_slug']));
                 $new_type = sanitize_text_field($post['edit_field_type']);
                 $error_slug = $this->error_identificador( $new_slug, $base_id, $old_field );
+                if ( $error_slug === '' && $new_slug !== $old_field['field_slug'] && CREA_Relaciones::en_uso( $base_info->form_slug, $old_field['field_slug'] ) ) {
+                    $error_slug = 'No se puede cambiar el identificador: otras bases usan esta variable en una relación.';
+                }
                 if ( $error_slug !== '' ) wp_die( esc_html( $error_slug ), '', array( 'back_link' => true ) );
             }
 
@@ -554,9 +584,18 @@ class CREA_Admin {
             } elseif ($new_type === 'relation') {
                 $config['rel_base'] = sanitize_text_field($post['edit_rel_base_slug']);
                 $config['rel_field'] = sanitize_text_field($post['edit_rel_field_slug']);
-                $config['rel_output_format'] = sanitize_text_field($post['edit_rel_output_format']); // ☀️ NUEVO
+                $config['rel_extra'] = isset($post['edit_rel_extra']) ? sanitize_key($post['edit_rel_extra']) : '';
+                $config['rel_modo'] = 'clave';
                 $config['rel_cond_field'] = sanitize_text_field($post['edit_rel_cond_field']);
                 $config['rel_cond_value'] = sanitize_text_field($post['edit_rel_cond_value']);
+                if ( $count_rows > 0 ) {
+                    // Los registros ya guardados apuntan a esa base y con ese modo: cambiarlos los dejaría sin sentido
+                    $config_rel = json_decode( (string) $old_field['config'], true ) ?: [];
+                    $config['rel_modo'] = CREA_Relaciones::es_clave( $config_rel ) ? 'clave' : 'texto';
+                    if ( $config['rel_modo'] === 'clave' ) $config['rel_base'] = $config_rel['rel_base'];
+                }
+                $error_rel = CREA_Relaciones::error_config( $config );
+                if ( $error_rel !== '' ) wp_die( esc_html( $error_rel ), '', array( 'back_link' => true ) );
             }
 
             // Con registros guardados no se crea ni se quita la columna del código: se conserva su modo
@@ -681,6 +720,8 @@ class CREA_Admin {
             if (!$base_info) wp_die('Base de datos no encontrada.');
             $physical_table = $wpdb->prefix . "crea_data_" . $base_info->form_slug;
             $field_slug = $old_field['field_slug'];
+            $usos = CREA_Relaciones::en_uso( $base_info->form_slug, $field_slug );
+            if ( $usos ) wp_die( esc_html( 'No se puede eliminar: la usan otras bases (' . implode( '; ', $usos ) . '). Cambia antes esas relaciones.' ), '', array( 'back_link' => true ) );
             
             $diff = [ 'Destrucción de Estructura' => ['old' => 'Columna Activa (' . $old_field['field_name'] . ')', 'new' => 'Columna SQL Eliminada Permanentemente'] ];
 
@@ -701,6 +742,32 @@ class CREA_Admin {
             $wpdb->insert( $table_audit, array('form_id' => $base_id, 'action_type' => 'delete_col', 'changes_json' => wp_json_encode($log_payload), 'user_id' => $current_user_id, 'created_at' => $current_time) );
             
             wp_redirect( admin_url( 'admin.php?page=' . $this->plugin_name . '-builder&tab=variables&base_id=' . $base_id . '&msg=var_deleted' ) );
+            exit;
+        }
+
+        if ( isset( $post['save_permissions'], $post['crea_perms_nonce'] ) ) {
+            $base_id = isset( $post['base_id'] ) ? intval( $post['base_id'] ) : 0;
+            if ( ! wp_verify_nonce( $post['crea_perms_nonce'], 'crea_save_perms_' . $base_id ) ) wp_die( 'Error de seguridad.' );
+            $base = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM $table_forms WHERE id = %d", $base_id ), ARRAY_A );
+            if ( ! $base ) wp_die( 'Base de datos no encontrada.' );
+
+            $antes  = CREA_Permisos::de_base( $base_id );
+            $nuevos = isset( $post['permisos_modo'] ) && $post['permisos_modo'] === 'propio'
+                ? CREA_Permisos::limpiar( isset( $post['permisos'] ) ? $post['permisos'] : array() )
+                : null;
+            $diff = [];
+            foreach ( CREA_Permisos::ETIQUETAS as $accion => $etiqueta ) {
+                $viejo = CREA_Permisos::describir( $antes, $accion );
+                $nuevo = CREA_Permisos::describir( $nuevos, $accion );
+                if ( $viejo !== $nuevo ) $diff[ $etiqueta ] = array( 'old' => $viejo, 'new' => $nuevo );
+            }
+
+            if ( $diff ) {
+                if ( ! CREA_Permisos::guardar( $base_id, $nuevos, $current_user_id ) ) wp_die( 'No se pudieron guardar los permisos. Inténtalo de nuevo.', '', array( 'back_link' => true ) );
+                $log_payload = array( 'user' => $user_snapshot, 'base_slug' => $base['form_slug'], 'base_name' => $base['form_name'], 'diff' => $diff );
+                $wpdb->insert( $table_audit, array( 'form_id' => $base_id, 'action_type' => 'update_perms', 'changes_json' => wp_json_encode( $log_payload ), 'user_id' => $current_user_id, 'created_at' => $current_time ) );
+            }
+            wp_redirect( admin_url( 'admin.php?page=' . $this->plugin_name . '-builder&tab=permisos&base_id=' . $base_id . '&msg=perms_saved' ) );
             exit;
         }
 
