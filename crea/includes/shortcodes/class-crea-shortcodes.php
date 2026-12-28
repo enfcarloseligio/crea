@@ -7,6 +7,9 @@ if ( ! defined( 'WPINC' ) ) { die; }
 
 class CREA_Shortcodes {
 
+    /** Envío con errores que se vuelve a mostrar en esta misma petición. */
+    private $pendiente = null;
+
     public function __construct() {
         // Registro de shortcodes dinámicos por perfil de acceso durante la inicialización
         add_action( 'init', array( $this, 'register_dynamic_shortcodes' ) );
@@ -14,6 +17,7 @@ class CREA_Shortcodes {
         // Interceptor de envíos POST para la captura y procesamiento de registros
         add_action( 'template_redirect', array( $this, 'process_form_submission' ) );
         add_action( 'template_redirect', array( $this, 'enviar_cabeceras_sin_cache' ) );
+        add_action( 'wp_ajax_crea_historial', array( $this, 'ajax_historial' ) );
     }
 
     /**
@@ -86,7 +90,7 @@ class CREA_Shortcodes {
     }
 
     /**
-     * Procesa los datos del formulario, calcula identificadores estadísticos y guarda el registro.
+     * Recibe la captura o la corrección de un registro. Las reglas y el guardado están en CREA_Registros.
      */
     public function process_form_submission() {
         if ( isset($_POST['crea_action']) && in_array($_POST['crea_action'], array('save_new_record', 'edit_existing_record'), true) ) {
@@ -114,91 +118,110 @@ class CREA_Shortcodes {
             
             $physical_table = $wpdb->prefix . "crea_data_" . $form['form_slug'];
             
-            if ( $is_edit && ! $wpdb->get_var( $wpdb->prepare( "SELECT id FROM `$physical_table` WHERE id = %d", $record_id ) ) ) {
+            $actual = $is_edit ? $wpdb->get_row( $wpdb->prepare( "SELECT * FROM `$physical_table` WHERE id = %d", $record_id ), ARRAY_A ) : null;
+            if ( $is_edit && ! $actual ) {
                 wp_die( 'El registro indicado no existe.', '', array( 'response' => 404 ) );
             }
 
             // Extracción de la estructura de variables configuradas para captura
-            $fields = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM $table_fields WHERE form_id = %d AND is_system = 0", $base_id ), ARRAY_A );
-            
-            $insert_data = array();
-            $crea_data = isset($_POST['crea_data']) ? (array) wp_unslash( $_POST['crea_data'] ) : array();
+            $fields = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM $table_fields WHERE form_id = %d AND is_system = 0 ORDER BY field_order ASC, id ASC", $base_id ), ARRAY_A );
+            $recibido = isset($_POST['crea_data']) ? (array) wp_unslash( $_POST['crea_data'] ) : array();
 
-            foreach ( $fields as $field ) {
-                $slug = $field['field_slug'];
-                $val = isset($crea_data[$slug]) ? $crea_data[$slug] : '';
-                // Solo se aceptan textos o listas de textos
-                if ( is_array($val) ) $val = array_values( array_filter( $val, 'is_scalar' ) );
-                $recibido = $val;
-
-                if ( is_array($val) ) {
-                    $val = implode(', ', array_map('sanitize_text_field', $val));
-                } elseif ( $field['field_type'] === 'text_html' ) {
-                    // Sanitización controlada para preservar estilos inline e incrustaciones
-                    $val = $this->sanitize_rich_html($val);
-                } else {
-                    $val = sanitize_textarea_field($val);
-                }
-                
-                $insert_data[$slug] = $val;
-
-                // Procesamiento de codificación estadística para variables categóricas
-                $config = json_decode($field['config'], true) ?: array();
-                
-                if ( in_array($field['field_type'], array('select', 'radio', 'checkbox')) && isset($config['id_type']) && in_array($config['id_type'], array('auto', 'manual')) ) {
-                    
-                    $options_array = isset($config['options']) ? array_map('trim', explode("\n", $config['options'])) : array();
-                    
-                    $selected_texts = is_array($recibido) ? $recibido : array($val);
-                    if($val === '') $selected_texts = array();
-
-                    $calculated_ids = array();
-
-                    foreach($selected_texts as $sel_text) {
-                        $index = array_search( trim( (string) $sel_text ), $options_array, true );
-                        if ( $index !== false ) {
-                            if ( $config['id_type'] === 'auto' ) {
-                                $calculated_ids[] = $index + 1;
-                            } elseif ( $config['id_type'] === 'manual' ) {
-                                $manual_codes = isset($config['manual_codes']) ? array_map('trim', explode("\n", $config['manual_codes'])) : array();
-                                $calculated_ids[] = isset($manual_codes[$index]) ? $manual_codes[$index] : null;
-                            }
-                        }
-                    }
-
-                    // Asignación del valor codificado a la columna de sistema correspondiente
-                    $insert_data['id_' . $slug] = implode(', ', $calculated_ids);
-                }
+            // Si otra persona guardó el registro mientras estaba abierto, no se pisan sus cambios
+            $version = isset($_POST['crea_version']) ? sanitize_text_field( wp_unslash( $_POST['crea_version'] ) ) : null;
+            if ( $is_edit && $version !== null && $version !== (string) $actual['updated_at'] ) {
+                $this->dejar_pendiente( $base_id, $record_id, $fields, array(), array(), 'Otra persona guardó este registro mientras lo tenías abierto. Aquí están los datos actuales: revísalos y vuelve a hacer tu corrección.' );
+                return;
             }
 
-            // Asignación de metadatos de trazabilidad
-            $current_time = gmdate('Y-m-d H:i:s');
-            $current_user_id = get_current_user_id();
-            
-            $insert_data['updated_at'] = $current_time;
-            $insert_data['updated_by'] = $current_user_id ?: null;
-
-            // Inserción o Actualización en la estructura física
-            if ( $is_edit ) {
-                $processed = $wpdb->update( $physical_table, $insert_data, array('id' => $record_id) );
-                $msg_param = 'edit_success';
-            } else {
-                $insert_data['created_at'] = $current_time;
-                $insert_data['created_by'] = $current_user_id ?: null;
-                $processed = $wpdb->insert( $physical_table, $insert_data );
-                $msg_param = 'success';
+            $preparado = CREA_Registros::preparar( $fields, $recibido, $actual, array(
+                'html'     => function( $html ) { return $this->sanitize_rich_html( $html ); },
+                'relacion' => function( $config ) use ( $base_id ) { return $this->opciones_relacion( $config, $base_id ); },
+            ) );
+            if ( $preparado['errores'] ) {
+                $this->dejar_pendiente( $base_id, $record_id, $fields, $recibido, $preparado['errores'], 'No se guardó. Corrige estos datos y vuelve a intentarlo:' );
+                return;
             }
 
-            if ( $processed !== false ) {
-                $redirect_url = remove_query_arg( array('crea_msg') );
-                $redirect_url = add_query_arg( 'crea_msg', $msg_param, $redirect_url );
-                wp_safe_redirect( $redirect_url );
-                exit;
-            } else {
-                error_log( '[CREA] No se pudo guardar un registro de la base ' . $base_id . ': ' . $wpdb->last_error );
-                wp_die( 'No se pudieron guardar los datos. Inténtalo de nuevo o avisa al administrador del sitio.', '', array( 'response' => 500 ) );
+            $resultado = CREA_Registros::guardar( $form, $fields, $preparado['datos'], $actual );
+            if ( $resultado === 'error' ) {
+                $this->dejar_pendiente( $base_id, $record_id, $fields, $recibido, array(), 'No se pudo guardar por un problema del servidor. Tus datos siguen aquí: inténtalo de nuevo o avisa al administrador.', 500 );
+                return;
             }
+
+            $mensajes = array( 'creado' => 'success', 'corregido' => 'edit_success', 'sin_cambios' => 'no_change' );
+            $redirect_url = remove_query_arg( array('crea_msg') );
+            wp_safe_redirect( add_query_arg( 'crea_msg', $mensajes[ $resultado ], $redirect_url ) );
+            exit;
         }
+    }
+
+    /**
+     * Conserva lo que escribió la persona para mostrarlo de nuevo, con los errores señalados.
+     *
+     * @param int   $registro_id Cero si es una captura nueva.
+     * @param array $errores     Mensajes por identificador de variable.
+     */
+    private function dejar_pendiente( $base_id, $registro_id, $variables, $recibido, $errores, $mensaje, $estado = 422 ) {
+        $valores = array();
+        foreach ( $variables as $variable ) {
+            $slug = $variable['field_slug'];
+            if ( ! isset( $recibido[ $slug ] ) ) {
+                // Las casillas sin marcar no se envían
+                if ( $recibido ) $valores[ $slug ] = '';
+                continue;
+            }
+            $valor = $recibido[ $slug ];
+            if ( is_array( $valor ) ) $valor = array_values( array_filter( $valor, 'is_scalar' ) );
+            elseif ( $variable['field_type'] === 'text_html' ) $valor = $this->sanitize_rich_html( $valor );
+            $valores[ $slug ] = $valor;
+        }
+
+        $this->pendiente = array(
+            'base' => (int) $base_id, 'registro' => (int) $registro_id,
+            'valores' => $valores, 'errores' => $errores, 'mensaje' => $mensaje,
+        );
+        status_header( $estado );
+        nocache_headers();
+    }
+
+    /**
+     * Envío pendiente de corregir de una base, o null.
+     */
+    private function pendiente_de( $base_id, $es_correccion ) {
+        $p = $this->pendiente;
+        return $p && $p['base'] === (int) $base_id && ( $p['registro'] > 0 ) === $es_correccion ? $p : null;
+    }
+
+    /**
+     * Aviso con los errores del envío y los datos que recupera el navegador.
+     */
+    private function bloque_pendiente( $pendiente, $variables, $id ) {
+        if ( ! $pendiente ) return '';
+        $html = '<div class="crea-aviso-errores" id="' . esc_attr( $id ) . '" role="alert" tabindex="-1"><strong>' . esc_html( $pendiente['mensaje'] ) . '</strong>';
+        if ( $pendiente['errores'] ) {
+            $html .= '<ul>';
+            foreach ( $variables as $variable ) {
+                if ( isset( $pendiente['errores'][ $variable['field_slug'] ] ) ) {
+                    $html .= '<li>' . esc_html( $variable['field_name'] . ': ' . $pendiente['errores'][ $variable['field_slug'] ] ) . '</li>';
+                }
+            }
+            $html .= '</ul>';
+        }
+        $datos = array( 'registro' => $pendiente['registro'], 'valores' => (object) $pendiente['valores'], 'errores' => (object) $pendiente['errores'] );
+        $html .= '</div><script type="application/json" id="' . esc_attr( $id ) . '-datos">' . wp_json_encode( $datos, JSON_HEX_TAG | JSON_HEX_AMP ) . '</script>';
+        return $html . '<style>.crea-aviso-errores{background:#FEE2E2;border-left:4px solid #DC2626;color:#7F1D1D;padding:15px 20px;margin:15px 20px;border-radius:4px}.crea-aviso-errores ul{margin:8px 0 0;padding-left:20px}.crea-error-campo{color:#B91C1C;font-size:13px;margin:4px 0 0}.crea-field-group [aria-invalid="true"]{border-color:#DC2626}</style>';
+    }
+
+    /**
+     * Responde el historial de un registro a quien puede corregirlo.
+     */
+    public function ajax_historial() {
+        $base_id = isset( $_POST['base_id'] ) ? intval( $_POST['base_id'] ) : 0;
+        $registro_id = isset( $_POST['record_id'] ) ? intval( $_POST['record_id'] ) : 0;
+        check_ajax_referer( 'crea_historial_' . $base_id, 'security' );
+        if ( ! self::puede( 'editar', $base_id ) ) wp_send_json_error( 'Tu cuenta no tiene permiso para ver el historial.', 403 );
+        wp_send_json_success( CREA_Registros::historial( $base_id, $registro_id ) );
     }
 
     /**

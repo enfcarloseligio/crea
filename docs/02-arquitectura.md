@@ -31,6 +31,7 @@ crea/                      ← repositorio
     │       └── settings-tabs/         ← General, Apariencia y Permisos
     └── includes/
         ├── class-crea.php             ← carga el panel
+        ├── class-crea-registros.php   ← validación, guardado e historial
         ├── class-crea-db.php          ← tablas maestras y comprobaciones de estructura
         └── shortcodes/
             ├── class-crea-shortcodes.php   ← permisos, guardado y limpieza de HTML
@@ -49,6 +50,7 @@ crea/                      ← repositorio
 | `{p}crea_forms` | Una fila por base: nombre, identificador, año, fecha de corte, fuente y comentarios |
 | `{p}crea_fields` | Una fila por variable: nombre, identificador, tipo, obligatoria, ajustes (JSON) y orden |
 | `{p}crea_audit_log` | Cambios de estructura, con una copia del usuario y del valor anterior y nuevo |
+| `{p}crea_historial` | Cambios de los registros: valor anterior y nuevo, usuario y fecha |
 | `{p}crea_data_<base>` | Los registros de esa base: `id`, fechas y usuarios de creación y edición, y una columna por variable |
 
 ```mermaid
@@ -64,7 +66,7 @@ También usa las opciones `crea_admin_colors`, `crea_front_colors` y `crea_esque
 
 **Crear una variable:** formulario del panel → permiso y nonce → fila en `crea_fields` → columna en la tabla de la base → auditoría. Si las opciones se codifican, se agrega una segunda columna `id_<variable>`.
 
-**Guardar un registro:** envío del formulario → `process_form_submission()` revisa nonce, permiso y existencia → limpia cada valor según su tipo → calcula los códigos → `insert` o `update` → regresa a la página con un aviso.
+**Guardar un registro:** envío del formulario → `process_form_submission()` revisa nonce, permiso, existencia y versión → `CREA_Registros::preparar()` valida → `guardar()` escribe el registro y su historial en una misma transacción → regresa con un aviso. Con errores no redirige: responde 422 y muestra otra vez lo escrito.
 
 **Consultar:** el shortcode revisa el permiso, lee **todos** los registros de la base y los entrega en la página; el navegador busca, filtra, pagina y exporta.
 
@@ -74,3 +76,4 @@ También usa las opciones `crea_admin_colors`, `crea_front_colors` y `crea_esque
 2. Los nombres de tablas y columnas salen de identificadores ya limpios, nunca de lo que envía el visitante.
 3. Las fechas se guardan en UTC y se convierten al mostrarlas.
 4. Todo cambio de estructura deja registro en la auditoría.
+5. Todo registro se valida y se guarda con `CREA_Registros`, venga del formulario o de otra vía.

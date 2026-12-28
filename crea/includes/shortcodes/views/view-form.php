@@ -139,6 +139,8 @@ $front_colors = wp_parse_args( get_option( 'crea_front_colors', [] ), $default_f
         </div>
     <?php endif; ?>
 
+    <?php echo $this->bloque_pendiente( $this->pendiente_de( $base_id, false ), $fields, 'crea-pendiente-' . $base_id ); ?>
+
     <form action="" method="POST" id="crea-form-<?php echo $base_id; ?>" class="crea-capture-form">
         <?php wp_nonce_field( 'crea_submit_record_' . $form['id'], 'crea_record_nonce' ); ?>
         <input type="hidden" name="crea_action" value="save_new_record">
@@ -167,7 +169,8 @@ $front_colors = wp_parse_args( get_option( 'crea_front_colors', [] ), $default_f
                             break;
 
                         case 'text_long':
-                            echo '<textarea name="'.$name_attr.'" id="'.esc_attr($field['field_slug']).'" rows="4" '.$is_req.'></textarea>';
+                            $max = ! empty($config['max_length']) ? 'maxlength="'.intval($config['max_length']).'"' : '';
+                            echo '<textarea name="'.$name_attr.'" id="'.esc_attr($field['field_slug']).'" rows="4" '.$max.' '.$is_req.'></textarea>';
                             break;
 
                         case 'text_html':
@@ -260,6 +263,32 @@ document.addEventListener('DOMContentLoaded', function() {
     const wrapper = document.getElementById('crea-form-wrapper-<?php echo $base_id; ?>');
     const btnFs = document.getElementById('btn-fs-<?php echo $base_id; ?>');
     const form = document.getElementById('crea-form-<?php echo $base_id; ?>');
+
+    // Recupera lo escrito en un envío con errores y señala cada campo. Va antes de Select2 y Jodit
+    const envio = document.getElementById('crea-pendiente-<?php echo $base_id; ?>-datos');
+    if (envio) {
+        const { valores, errores } = JSON.parse(envio.textContent);
+        for (const [slug, valor] of Object.entries(valores)) {
+            const campos = form.querySelectorAll(`[name="crea_data[${slug}]"], [name="crea_data[${slug}][]"]`);
+            const lista = (Array.isArray(valor) ? valor : [valor]).map(String);
+            campos.forEach(campo => {
+                if (campo.type === 'radio' || campo.type === 'checkbox') campo.checked = lista.includes(campo.value);
+                else campo.value = lista[0] || '';
+            });
+        }
+        for (const [slug, mensaje] of Object.entries(errores)) {
+            const campo = form.querySelector(`[name="crea_data[${slug}]"], [name="crea_data[${slug}][]"]`);
+            if (!campo) continue;
+            const aviso = document.createElement('p');
+            aviso.className = 'crea-error-campo';
+            aviso.id = `crea-error-<?php echo $base_id; ?>-${slug}`;
+            aviso.textContent = mensaje;
+            campo.setAttribute('aria-invalid', 'true');
+            campo.setAttribute('aria-describedby', aviso.id);
+            campo.closest('.crea-field-group').appendChild(aviso);
+        }
+        document.getElementById('crea-pendiente-<?php echo $base_id; ?>').focus();
+    }
 
     // Inicialización de modo pantalla completa nativo
     if (btnFs) {

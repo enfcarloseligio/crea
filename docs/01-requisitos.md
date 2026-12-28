@@ -25,7 +25,7 @@ En salud y enfermería muchos registros viven en hojas de cálculo sueltas: sin 
 1. Crear, editar y borrar bases, con año, fecha de corte y fuente.
 2. Definir variables de 11 tipos, ordenarlas y marcarlas como obligatorias o filtrables.
 3. Codificar las opciones con números automáticos o asignados.
-4. Capturar, consultar, filtrar, corregir y descargar registros.
+4. Capturar con validación, consultar, filtrar, corregir y descargar registros, con el historial de cada uno.
 5. Auditar los cambios de estructura y exportar esa auditoría.
 6. Personalizar los colores.
 

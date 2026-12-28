@@ -20,6 +20,28 @@ class CREA_DB {
 	}
 
 	/**
+	 * Pasa a texto los códigos de las casillas: varias opciones («1, 3») no caben en una columna numérica.
+	 */
+	private static function ampliar_codigos_de_casillas() {
+		global $wpdb;
+		$campos = $wpdb->prefix . 'crea_fields';
+		$filas  = $wpdb->get_results(
+			"SELECT c.id, c.field_slug, b.form_slug FROM $campos c
+			 INNER JOIN $campos v ON v.form_id = c.form_id AND v.field_slug = c.parent_slug
+			 INNER JOIN {$wpdb->prefix}crea_forms b ON b.id = c.form_id
+			 WHERE c.is_system = 1 AND c.field_type = 'num_discrete' AND v.field_type = 'checkbox'",
+			ARRAY_A
+		);
+		foreach ( (array) $filas as $fila ) {
+			$tabla = $wpdb->prefix . 'crea_data_' . $fila['form_slug'];
+			if ( ! self::tabla_existe( $tabla ) || ! self::columna_existe( $tabla, $fila['field_slug'] ) ) continue;
+			if ( false !== $wpdb->query( "ALTER TABLE `$tabla` MODIFY COLUMN `{$fila['field_slug']}` VARCHAR(255) DEFAULT NULL" ) ) {
+				$wpdb->update( $campos, array( 'field_type' => 'text_short', 'config' => '{"max_length":255}' ), array( 'id' => $fila['id'] ) );
+			}
+		}
+	}
+
+	/**
 	 * Indica si existe una tabla con ese nombre exacto.
 	 */
 	public static function tabla_existe( $tabla ) {
@@ -95,6 +117,24 @@ class CREA_DB {
 		dbDelta( $sql_forms );
 		dbDelta( $sql_fields );
 		dbDelta( $sql_audit );
+
+		// Historial de los registros: qué cambió, quién y cuándo
+		$table_history = $wpdb->prefix . 'crea_historial';
+		$sql_history = "CREATE TABLE $table_history (
+			id bigint(20) NOT NULL AUTO_INCREMENT,
+			form_id bigint(20) NOT NULL,
+			record_id bigint(20) NOT NULL,
+			action_type varchar(20) NOT NULL,
+			changes_json longtext,
+			user_id bigint(20) DEFAULT 0,
+			user_name varchar(250) DEFAULT '',
+			created_at datetime DEFAULT NULL,
+			PRIMARY KEY  (id),
+			KEY registro (form_id,record_id)
+		) $charset_collate;";
+		dbDelta( $sql_history );
+
+		self::ampliar_codigos_de_casillas();
 
 		// Columna de las primeras versiones, obligatoria y ya sin uso: podía impedir guardar variables
 		if ( self::columna_existe( $table_fields, 'field_label' ) ) {

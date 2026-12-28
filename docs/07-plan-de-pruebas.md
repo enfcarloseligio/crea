@@ -1,7 +1,7 @@
 # 🧪 Plan de pruebas
 
 > [!NOTE]
-> Casilla marcada = comprobado en la 0.26.2, con WordPress 7.2 y PHP 8.4 en un sitio de prueba.
+> Casilla marcada = comprobado en la 0.27.0, con WordPress 7.2 y PHP 8.4 en un sitio de prueba.
 
 ## 🧱 Constructor
 
@@ -20,6 +20,12 @@
 - [x] Un Colaborador guarda un registro.
 - [x] Las comillas y los apóstrofos se guardan sin diagonales.
 - [x] El cuadro de edición abre con los datos del registro.
+- [x] El servidor rechaza cada tipo de dato inválido, aunque se salte el navegador, y conserva lo escrito.
+- [x] Los vacíos se guardan como `NULL`, no como cero.
+- [x] El historial muestra el valor anterior y el nuevo; sin cambios no se anota nada.
+- [x] Si falla el historial, el registro no cambia.
+- [x] Dos personas con el mismo registro abierto no se pisan.
+- [x] Una opción retirada del catálogo se conserva si no se toca.
 - [x] Corregir un registro que no existe muestra un aviso.
 - [x] La relación conserva su valor al corregir, aunque ya no esté en el catálogo.
 - [x] Los códigos de las opciones coinciden con el catálogo.

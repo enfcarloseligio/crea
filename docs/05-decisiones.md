@@ -34,6 +34,18 @@
 **Razón:** hasta la 0.25.0 los shortcodes no comprobaban quién los abría.
 **Consecuencias:** no hay captura anónima, y los suscriptores no ven los módulos salvo que se les autorice.
 
+## ADR-008 — Un valor sin cambios no se vuelve a validar
+
+**Decisión:** al corregir, solo se revisan los datos que la persona modificó; los obligatorios vacíos sí se exigen.
+**Razón:** los catálogos y límites cambian, y un registro antiguo quedaría imposible de corregir.
+**Consecuencias:** pueden quedar valores que hoy no se aceptarían, hasta que alguien los modifique.
+
+## ADR-009 — El registro y su historial se guardan juntos
+
+**Decisión:** van en la misma transacción: si falla uno, no se guarda ninguno.
+**Razón:** un historial con huecos no sirve como evidencia.
+**Consecuencias:** requiere tablas InnoDB. La captura se anota sin copiar los valores, para no duplicar datos personales.
+
 ## ADR-007 — Historia de Git por versión
 
 **Decisión:** el 2026-12-28 se reorganizó la historia en un commit y una etiqueta por versión.

@@ -235,6 +235,12 @@ foreach ( $fields as $f ) {
     .crea-html-preview-canvas u { text-decoration: underline; }
     .crea-html-preview-canvas table { border-collapse: collapse; width: 100%; margin: 1em 0; }
     .crea-html-preview-canvas table td, .crea-html-preview-canvas table th { border: 1px solid #cbd5e1; padding: 8px 12px; }
+    .crea-historial-evento { border-bottom: 1px solid #e2e8f0; padding: 0 0 15px; margin: 0 0 15px; }
+    .crea-historial-evento h4 { margin: 0; }
+    .crea-historial-evento p { margin: 2px 0 10px; color: #475569; font-size: 13px; }
+    .crea-historial-tabla { overflow-x: auto; }
+    .crea-historial-tabla table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .crea-historial-tabla th, .crea-historial-tabla td { border: 1px solid #cbd5e1; padding: 6px 10px; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
     .crea-html-preview-canvas iframe, .crea-html-preview-canvas video {
         max-width: 100%;
         display: block;
@@ -429,6 +435,9 @@ foreach ( $fields as $f ) {
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
                                 Editar
                             </button>
+                            <?php if ( CREA_Registros::lleva_historial( $form ) ) : ?>
+                            <button type="button" class="crea-btn-cell crea-btn-historial" data-id="<?php echo esc_attr($row['id']); ?>" aria-label="Historial del registro <?php echo esc_attr($row['id']); ?>">Historial</button>
+                            <?php endif; ?>
                         </td>
                         <?php endif; ?>
 
@@ -578,6 +587,41 @@ document.addEventListener('DOMContentLoaded', function() {
         modalView.addEventListener('click', (e) => { if(e.target === modalView) modalView.style.display = 'none'; });
     }
 
+    <?php if ( $is_editor_mode ) : ?>
+    // Historial de un registro: se pide al servidor solo cuando se abre
+    wrapper.addEventListener('click', async function(e) {
+        const boton = e.target.closest('.crea-btn-historial');
+        if (!boton) return;
+        const id = boton.getAttribute('data-id');
+        modalViewTitle.textContent = `Historial del registro #${id}`;
+        modalViewContent.textContent = 'Cargando…';
+        modalView.style.display = 'flex';
+
+        const envio = new URLSearchParams({ action: 'crea_historial', base_id: baseId, record_id: id, security: '<?php echo esc_js( wp_create_nonce( 'crea_historial_' . $base_id ) ); ?>' });
+        let eventos;
+        try {
+            const respuesta = await (await fetch('<?php echo esc_url_raw( admin_url( 'admin-ajax.php' ) ); ?>', { method: 'POST', body: envio, credentials: 'same-origin' })).json();
+            if (!respuesta.success) throw new Error(respuesta.data);
+            eventos = respuesta.data;
+        } catch (err) {
+            modalViewContent.textContent = 'No se pudo cargar el historial. Recarga la página e inténtalo de nuevo.';
+            return;
+        }
+        if (!eventos.length) {
+            modalViewContent.textContent = 'Este registro no tiene cambios anotados. El historial empieza en la versión 0.27.0.';
+            return;
+        }
+        const zona = tzSelect.value || 'UTC';
+        const texto = valor => valor === '' ? '<em>Vacío</em>' : escaparHTML(valor).replace(/\r?\n/g, '<br>');
+        modalViewContent.innerHTML = eventos.map(ev => {
+            const fecha = new Intl.DateTimeFormat('es-MX', { dateStyle: 'medium', timeStyle: 'short', timeZone: zona }).format(new Date(ev.fecha));
+            const detalle = ev.cambios.map(c => `<tr><th scope="row">${escaparHTML(c.nombre)}</th><td>${texto(c.antes)}</td><td>${texto(c.despues)}</td></tr>`).join('');
+            return `<section class="crea-historial-evento"><h4>${ev.accion === 'create' ? 'Captura' : 'Corrección'} · ${escaparHTML(ev.usuario || 'Usuario desconocido')}</h4><p>${escaparHTML(fecha)} (${escaparHTML(zona)})</p>` +
+                (detalle ? `<div class="crea-historial-tabla"><table><thead><tr><th scope="col">Dato</th><th scope="col">Antes</th><th scope="col">Después</th></tr></thead><tbody>${detalle}</tbody></table></div>` : '') + '</section>';
+        }).join('');
+    });
+    <?php endif; ?>
+
     wrapper.addEventListener('click', function(e) {
         const btnViewFull = e.target.closest('.crea-btn-view-full');
         const btnViewHtml = e.target.closest('.crea-btn-view-html');
@@ -675,6 +719,8 @@ document.addEventListener('DOMContentLoaded', function() {
     const tzSelect = wrapper.querySelector('.crea-tz-select');
     const saveTzCheckbox = document.getElementById('crea-save-tz');
     const allRows = Array.from(wrapper.querySelectorAll('.crea-data-row'));
+    // La vista de corrección necesita también las filas que no están en la página visible
+    window.creaFilas = Object.assign(window.creaFilas || {}, { [baseId]: allRows });
     let systemTz = '<?php echo esc_js($system_tz); ?>';
 
     // WordPress puede usar un desfase (-06:00) que no está en la lista ni todos los navegadores aceptan

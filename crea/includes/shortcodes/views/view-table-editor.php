@@ -24,12 +24,19 @@ if ( ! defined( 'WPINC' ) ) { die; }
     </div>
 <?php endif; ?>
 
-<?php 
+<?php if ( isset($_GET['crea_msg']) && $_GET['crea_msg'] === 'no_change' ) : ?>
+    <p class="crea-aviso-permiso" role="status">No había cambios que guardar: el registro quedó igual.</p>
+<?php endif; ?>
+
+<?php
 $is_editor_mode = true;
 include plugin_dir_path( __FILE__ ) . 'view-table.php'; 
 ?>
 
 <style>
+    /* El modal vive fuera de la tabla: necesita su propio color principal */
+    #crea-modal-form-<?php echo $base_id; ?> { --crea-front-primary: <?php echo esc_attr( $front_colors['primary'] ); ?>; }
+
     /* Superposición y contenedor maestro del modal de edición */
     .crea-modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(15,23,42,0.7); z-index: 999999; display: none; align-items: center; justify-content: center; backdrop-filter: blur(2px); font-family: inherit; }
     
@@ -128,6 +135,8 @@ include plugin_dir_path( __FILE__ ) . 'view-table.php';
             <input type="hidden" name="crea_action" value="edit_existing_record">
             <input type="hidden" name="base_id" value="<?php echo esc_attr($form['id']); ?>">
             <input type="hidden" name="record_id" id="crea-input-record-id" value="">
+            <input type="hidden" name="crea_version" id="crea-input-version" value="">
+            <?php echo $this->bloque_pendiente( $this->pendiente_de( $base_id, true ), $fields, 'crea-pendiente-edicion-' . $base_id ); ?>
 
             <div class="crea-modal-body">
                 <div class="crea-form-grid">
@@ -232,6 +241,7 @@ document.addEventListener('DOMContentLoaded', function() {
     function openEditModal(recordId, rowData) {
         displayFolio.textContent = recordId;
         inputRecordId.value = recordId;
+        document.getElementById('crea-input-version').value = rowData.updated_at || '';
         
         for (const [key, value] of Object.entries(rowData)) {
             const inputs = formEdit.querySelectorAll(`[name="crea_data[${key}]"], [name="crea_data[${key}][]"]`);
@@ -240,7 +250,7 @@ document.addEventListener('DOMContentLoaded', function() {
             const type = inputs[0].type;
             
             if (type === 'radio' || type === 'checkbox') {
-                const arrValues = value ? String(value).split(',').map(s => s.trim()) : [];
+                const arrValues = Array.isArray(value) ? value.map(String) : (value ? String(value).split(',').map(s => s.trim()) : []);
                 inputs.forEach(inp => { inp.checked = arrValues.includes(inp.value); });
             } else {
                 // Un valor que ya no está en el catálogo se conserva como opción para no perderlo al guardar
@@ -275,8 +285,35 @@ document.addEventListener('DOMContentLoaded', function() {
             const recordId = btn.getAttribute('data-id');
             let rowData;
             try { rowData = JSON.parse(row.getAttribute('data-json')); } catch (err) { console.error('CREA: registro no válido', err); return; }
+            // Quita los avisos de un envío anterior
+            modal.querySelectorAll('.crea-aviso-errores, .crea-error-campo').forEach(aviso => aviso.remove());
+            modal.querySelectorAll('[aria-invalid]').forEach(campo => { campo.removeAttribute('aria-invalid'); campo.removeAttribute('aria-describedby'); });
             openEditModal(recordId, rowData);
         }
     });
+
+    // Vuelve a abrir la corrección que tuvo errores, con lo que la persona escribió
+    const envio = document.getElementById('crea-pendiente-edicion-<?php echo $base_id; ?>-datos');
+    if (envio) {
+        const { registro, valores, errores } = JSON.parse(envio.textContent);
+        // La tabla quita del documento las filas de otras páginas: se busca en la lista completa
+        const filas = window.creaFilas ? window.creaFilas[<?php echo intval($base_id); ?>] : [];
+        const fila = (filas || []).map(f => JSON.parse(f.getAttribute('data-json'))).find(f => Number(f.id) === registro);
+        if (fila) {
+            openEditModal(registro, { ...fila, ...valores });
+            for (const [slug, mensaje] of Object.entries(errores)) {
+                const campo = formEdit.querySelector(`[name="crea_data[${slug}]"], [name="crea_data[${slug}][]"]`);
+                if (!campo) continue;
+                const aviso = document.createElement('p');
+                aviso.className = 'crea-error-campo';
+                aviso.id = `crea-error-edicion-${slug}`;
+                aviso.textContent = mensaje;
+                campo.setAttribute('aria-invalid', 'true');
+                campo.setAttribute('aria-describedby', aviso.id);
+                campo.closest('.crea-field-group').appendChild(aviso);
+            }
+            document.getElementById('crea-pendiente-edicion-<?php echo $base_id; ?>').focus();
+        }
+    }
 });
 </script>

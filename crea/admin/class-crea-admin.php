@@ -353,6 +353,8 @@ class CREA_Admin {
             $wpdb->query("DROP TABLE IF EXISTS `$physical_table`");
             
             $wpdb->delete( $table_fields, array( 'form_id' => $id ), array( '%d' ) );
+            // El historial contiene datos de los registros: se elimina con ellos
+            $wpdb->delete( $wpdb->prefix . 'crea_historial', array( 'form_id' => $id ), array( '%d' ) );
             $wpdb->delete( $table_forms, array( 'id' => $id ), array( '%d' ) );
             
             $log_payload = array( 'user' => $user_snapshot, 'base_slug' => $slug, 'base_name' => $base_name, 'diff' => $diff );
@@ -454,8 +456,8 @@ class CREA_Admin {
             }
 
             if ($has_twin) {
-                $twin_type = ($config['id_type'] === 'auto') ? 'num_discrete' : 'text_short';
-                $twin_conf = ($config['id_type'] === 'auto') ? wp_json_encode(['digits'=>20]) : wp_json_encode(['max_length'=>255]);
+                $twin_type = ($config['id_type'] === 'auto' && $field_type !== 'checkbox') ? 'num_discrete' : 'text_short';
+                $twin_conf = ($config['id_type'] === 'auto' && $field_type !== 'checkbox') ? wp_json_encode(['digits'=>20]) : wp_json_encode(['max_length'=>255]);
                 $wpdb->insert($table_fields, [
                     'form_id' => $base_id, 'field_name' => 'ID ' . $field_name, 'field_slug' => 'id_' . $field_slug,
                     'field_type' => $twin_type, 'is_required' => 0, 'config' => $twin_conf, 'is_system' => 1,
@@ -486,7 +488,7 @@ class CREA_Admin {
                     wp_die( 'La base de datos no permitió crear la variable. No se guardó ningún cambio.', '', array( 'back_link' => true ) );
                 }
                 if ($has_twin) {
-                    $twin_sql_type = ($config['id_type'] === 'auto') ? 'DECIMAL(20,0)' : 'VARCHAR(255)';
+                    $twin_sql_type = ($config['id_type'] === 'auto' && $field_type !== 'checkbox') ? 'DECIMAL(20,0)' : 'VARCHAR(255)';
                     $wpdb->query("ALTER TABLE `$physical_table` ADD COLUMN `id_$field_slug` $twin_sql_type");
                 }
             }
@@ -625,9 +627,9 @@ class CREA_Admin {
                         $diff['Columna de Sistema (ID)'] = ['old' => 'Activa ('.$twin_slug_old.')', 'new' => 'Eliminada permanentemente por cambio de codificación'];
                     } 
                     elseif ($old_id_type === 'none' && in_array($new_id_type, ['auto', 'manual'])) {
-                        $twin_sql_type = ($new_id_type === 'auto') ? 'DECIMAL(20,0)' : 'VARCHAR(255)';
-                        $twin_type_str = ($new_id_type === 'auto') ? 'num_discrete' : 'text_short';
-                        $twin_conf_str = ($new_id_type === 'auto') ? wp_json_encode(['digits'=>20]) : wp_json_encode(['max_length'=>255]);
+                        $twin_sql_type = ($new_id_type === 'auto' && $new_type !== 'checkbox') ? 'DECIMAL(20,0)' : 'VARCHAR(255)';
+                        $twin_type_str = ($new_id_type === 'auto' && $new_type !== 'checkbox') ? 'num_discrete' : 'text_short';
+                        $twin_conf_str = ($new_id_type === 'auto' && $new_type !== 'checkbox') ? wp_json_encode(['digits'=>20]) : wp_json_encode(['max_length'=>255]);
                         
                         $wpdb->query("ALTER TABLE `$physical_table` ADD COLUMN `$twin_slug_new` $twin_sql_type");
                         $wpdb->insert($table_fields, [
@@ -639,9 +641,9 @@ class CREA_Admin {
                         $diff['Columna de Sistema (ID)'] = ['old' => 'N/A', 'new' => 'Generada automáticamente ('.$twin_slug_new.')'];
                     }
                     elseif (in_array($old_id_type, ['auto', 'manual']) && in_array($new_id_type, ['auto', 'manual'])) {
-                        $twin_sql_type = ($new_id_type === 'auto') ? 'DECIMAL(20,0)' : 'VARCHAR(255)';
-                        $twin_type_str = ($new_id_type === 'auto') ? 'num_discrete' : 'text_short';
-                        $twin_conf_str = ($new_id_type === 'auto') ? wp_json_encode(['digits'=>20]) : wp_json_encode(['max_length'=>255]);
+                        $twin_sql_type = ($new_id_type === 'auto' && $new_type !== 'checkbox') ? 'DECIMAL(20,0)' : 'VARCHAR(255)';
+                        $twin_type_str = ($new_id_type === 'auto' && $new_type !== 'checkbox') ? 'num_discrete' : 'text_short';
+                        $twin_conf_str = ($new_id_type === 'auto' && $new_type !== 'checkbox') ? wp_json_encode(['digits'=>20]) : wp_json_encode(['max_length'=>255]);
                         
                         $wpdb->query("ALTER TABLE `$physical_table` CHANGE COLUMN `$twin_slug_old` `$twin_slug_new` $twin_sql_type");
                         $wpdb->update($table_fields, [

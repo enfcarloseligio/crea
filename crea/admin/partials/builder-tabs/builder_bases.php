@@ -46,10 +46,10 @@ if ( $msg === 'deleted' ) echo '<div class="notice notice-success is-dismissible
                     <td><textarea name="form_comments" id="form_comments" rows="3" style="width: 100%; max-width: 400px;"></textarea></td>
                 </tr>
                 <tr>
-                    <th scope="row"><label for="audit_records">Auditoría de Registros <em>(próximamente)</em></label></th>
+                    <th scope="row"><label for="audit_records">Historial de Registros</label></th>
                     <td>
                         <select name="audit_records" id="audit_records" style="width: 100%; max-width: 400px;">
-                            <option value="1" selected>Sí, registrar cambios en datos capturados (Recomendado)</option>
+                            <option value="1" selected>Sí, guardar quién cambió cada registro y qué decía antes (Recomendado)</option>
                             <option value="0">No, solo auditar la estructura de la base</option>
                         </select>
                     </td>
@@ -223,10 +223,10 @@ if ( $msg === 'deleted' ) echo '<div class="notice notice-success is-dismissible
                     <td><textarea name="edit_comments" id="edit_comments" rows="3" style="width:100%;"></textarea></td>
                 </tr>
                 <tr>
-                    <th>Auditoría de Registros <em>(próximamente)</em></th>
+                    <th>Historial de Registros</th>
                     <td>
                         <select name="edit_audit_records" id="edit_audit_records" style="width: 100%;">
-                            <option value="1">Sí, registrar cambios en datos capturados</option>
+                            <option value="1">Sí, guardar quién cambió cada registro y qué decía antes</option>
                             <option value="0">No, solo auditar la estructura de la base</option>
                         </select>
                     </td>

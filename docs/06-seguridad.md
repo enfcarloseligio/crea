@@ -18,14 +18,14 @@ Nadie ve ni modifica registros sin una cuenta con permiso, y lo que alguien capt
 | Videos aislados (`sandbox`) y sin clases ni identificadores en el HTML | `limpiar_html()` |
 | Borrado de bases y variables a partir de los datos guardados | `class-crea-admin.php` |
 | Páginas con registros fuera de la caché | `DONOTCACHEPAGE` |
+| Validación de cada dato en el servidor | `CREA_Registros::preparar()` |
+| Historial visible solo para quien puede corregir | `ajax_historial()` |
 | Errores de la base de datos solo en el registro del servidor | `process_form_submission()` |
 
 ## ⚠️ Riesgos conocidos
 
 | # | Riesgo | Mitigación prevista |
 |:---:|---|---|
-| 1 | El servidor no comprueba los campos obligatorios, las opciones del catálogo ni los límites: solo lo hace el navegador | [T-001](08-tareas.md) |
-| 2 | Corregir un registro no deja historial, aunque la base tenga activada la «Auditoría de Registros» | [T-002](08-tareas.md) |
 | 3 | Los permisos son iguales para todas las bases, salvo que se use el filtro | [T-003](08-tareas.md) |
 | 4 | Las librerías externas se cargan de un CDN sin verificar su integridad, y SheetJS sin fijar versión | [T-004](08-tareas.md) |
 | 5 | Desinstalar no borra las tablas: hay que quitarlas a mano | [T-005](08-tareas.md) |
@@ -34,7 +34,7 @@ Nadie ve ni modifica registros sin una cuenta con permiso, y lo que alguien capt
 | 8 | Al codificar o quitar el código de una variable, un fallo en su segunda columna puede no avisarse | [T-013](08-tareas.md) |
 
 > [!WARNING]
-> Mientras sigan abiertos los riesgos 1 a 3, no uses CREA para datos personales sensibles, como los de salud.
+> Mientras siga abierto el riesgo 3 (permisos iguales para todas las bases), no uses CREA para datos personales sensibles, como los de salud. El historial también guarda datos personales: inclúyelo en los plazos de conservación.
 
 ## 🌐 Conexiones externas
 

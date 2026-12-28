@@ -6,6 +6,24 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/
 
 ## [Sin publicar]
 
+## [0.27.0] - 2026-12-28
+
+### Añadido
+- **Validación en el servidor:** obligatorios, opciones del catálogo y de las relaciones, longitudes, dígitos, decimales, fechas y horas. Si algo falla no se guarda nada, se señala cada campo y se conserva lo escrito.
+- **Historial de cada registro:** quién lo corrigió, cuándo, qué decía antes y qué dice ahora. Se abre con el botón **Historial** y solo lo ve quien puede corregir.
+- Aviso si otra persona guardó el registro mientras estaba abierto, para no pisar sus cambios.
+- Límite de caracteres visible en los textos largos.
+
+### Cambiado
+- Los datos vacíos se guardan como `NULL`; antes, en número, fecha u hora podían quedar en cero.
+- Los códigos de las casillas se guardan como texto, porque varios no cabían en una columna numérica. Las bases existentes se ajustan solas.
+- Corregir sin modificar nada no altera la fecha ni el historial.
+- Un valor que hoy no cumple la regla se conserva mientras no se modifique.
+- Borrar una base elimina también el historial de sus registros.
+
+### Corregido
+- El botón «Guardar Cambios» no se veía en la ventana de corrección.
+
 ## [0.26.2] - 2026-12-28
 
 ### Corregido
