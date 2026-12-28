@@ -4,7 +4,7 @@
 
 **Constructor Relacional de Entornos Analíticos: diseña tus bases de datos en WordPress, captura registros y consúltalos sin escribir SQL.**
 
-![Versión](https://img.shields.io/badge/versi%C3%B3n-0.29.0-0A66C2)
+![Versión](https://img.shields.io/badge/versi%C3%B3n-0.30.0-0A66C2)
 ![Estado](https://img.shields.io/badge/estado-en%20desarrollo-F59E0B)
 ![Licencia](https://img.shields.io/badge/licencia-GPL--2.0--or--later-06B6D4)
 ![PHP](https://img.shields.io/badge/PHP-7.4%2B-777BB4)
@@ -42,7 +42,7 @@ flowchart LR
 
 ## 📥 Instalación
 
-**Paso 1 — Genera el paquete** (ver [Desarrollo](#-desarrollo)). Queda en `builds/crea-0.29.0.zip`.
+**Paso 1 — Genera el paquete** (ver [Desarrollo](#-desarrollo)). Queda en `builds/crea-0.30.0.zip`.
 
 **Paso 2 — Súbelo** en **Plugins → Añadir nuevo → Subir plugin** y actívalo.
 

@@ -6,6 +6,25 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/
 
 ## [Sin publicar]
 
+## [0.30.0] - 2026-12-28
+
+### Añadido
+- **Motor de consultas en el servidor** (`CREA_Consultas`): la búsqueda, los filtros, el orden, las páginas y los conteos los hace la base de datos, y al navegador solo llega la página que se ve.
+- **Índices** en la fecha de captura, las relaciones y las variables con filtro. Se ponen y se quitan solos al cambiar las variables.
+- Los valores de los filtros se guardan en caché hasta que cambia un registro.
+- La búsqueda encuentra fechas escritas como `dd/mm/aaaa`.
+- Aviso de avance en las descargas.
+
+### Cambiado
+- **La tabla abre rápido con bases grandes:** con 100,000 registros, la página pesa unos 300 KB y cada consulta tarda menos de medio segundo en MariaDB. Antes se enviaban todos los registros: 16 MB con 2,611.
+- Las descargas llegan por partes, con los mismos filtros. Los límites son 200,000 registros en CSV y JSON, 50,000 en Excel y 5,000 en PDF; antes eran 5,000 en todos.
+- Se muestran 25, 50, 100 o 250 registros por página. Desaparece «Todos».
+- Los filtros buscan el valor completo; las casillas ofrecen cada opción por separado.
+- Las relaciones se ordenan por el texto que se ve, y los capturistas, por su nombre.
+
+### Seguridad
+- El motivo de «por revisar», el lote y los datos internos de un registro ya no llegan a quien solo consulta.
+
 ## [0.29.0] - 2026-12-28
 
 ### Añadido

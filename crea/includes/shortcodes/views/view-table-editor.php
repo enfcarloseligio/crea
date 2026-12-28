@@ -137,7 +137,12 @@ include plugin_dir_path( __FILE__ ) . 'view-table.php';
             <input type="hidden" name="base_id" value="<?php echo esc_attr($form['id']); ?>">
             <input type="hidden" name="record_id" id="crea-input-record-id" value="">
             <input type="hidden" name="crea_version" id="crea-input-version" value="">
-            <?php echo $this->bloque_pendiente( $this->pendiente_de( $base_id, true ), $fields, 'crea-pendiente-edicion-' . $base_id ); ?>
+            <?php
+            $pendiente = $this->pendiente_de( $base_id, true );
+            echo $this->bloque_pendiente( $pendiente, $fields, 'crea-pendiente-edicion-' . $base_id );
+            $registro_pendiente = $pendiente ? CREA_Consultas::registro( $origen, $pendiente['registro'] ) : null;
+            if ( $registro_pendiente ) echo '<template id="crea-pendiente-fila-' . intval( $base_id ) . '"><table><tbody>' . $this->filas_html( $origen, [ $registro_pendiente ], true ) . '</tbody></table></template>';
+            ?>
 
             <div class="crea-modal-body">
                 <div id="crea-nota-revision" class="crea-nota-revision" hidden></div>
@@ -302,9 +307,10 @@ document.addEventListener('DOMContentLoaded', function() {
     const envio = document.getElementById('crea-pendiente-edicion-<?php echo $base_id; ?>-datos');
     if (envio) {
         const { registro, valores, errores } = JSON.parse(envio.textContent);
-        // La tabla quita del documento las filas de otras páginas: se busca en la lista completa
-        const filas = window.creaFilas ? window.creaFilas[<?php echo intval($base_id); ?>] : [];
-        const fila = (filas || []).map(f => JSON.parse(f.getAttribute('data-json'))).find(f => Number(f.id) === registro);
+        // El registro puede estar en otra página: viene aparte, en un renglón que no se muestra
+        const molde = document.getElementById('crea-pendiente-fila-<?php echo $base_id; ?>');
+        const renglon = molde && molde.content.querySelector('.crea-data-row');
+        const fila = renglon ? JSON.parse(renglon.getAttribute('data-json')) : null;
         if (fila) {
             openEditModal(registro, { ...fila, ...(fila['#claves'] || {}), ...valores }, fila);
             for (const [slug, mensaje] of Object.entries(errores)) {

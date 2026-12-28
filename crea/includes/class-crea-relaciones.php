@@ -78,6 +78,17 @@ class CREA_Relaciones {
 	}
 
 	/**
+	 * Subconsulta con el dato principal del registro maestro, para ordenar por él.
+	 *
+	 * @param string $columna Columna SQL con el identificador guardado.
+	 * @return string Cadena vacía si la relación no es por clave o la base maestra no existe.
+	 */
+	public static function sql_texto( $config, $columna ) {
+		$origen = self::es_clave( $config ) ? self::origen( $config ) : null;
+		return $origen ? "(SELECT m.`{$origen['columna']}` FROM `{$origen['tabla']}` m WHERE m.id = $columna)" : '';
+	}
+
+	/**
 	 * Revisa los ajustes de una relación.
 	 *
 	 * @return string Mensaje de error, o cadena vacía.

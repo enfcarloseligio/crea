@@ -170,6 +170,9 @@ class CREA_DB {
 
 		self::ampliar_codigos_de_casillas();
 
+		// Índices para filtrar y ordenar bases grandes
+		foreach ( (array) $wpdb->get_col( "SELECT id FROM $table_forms" ) as $base_id ) CREA_Consultas::indices( $base_id );
+
 		// Columna de las primeras versiones, obligatoria y ya sin uso: podía impedir guardar variables
 		if ( self::columna_existe( $table_fields, 'field_label' ) ) {
 			$wpdb->query( "ALTER TABLE `$table_fields` MODIFY COLUMN field_label varchar(100) DEFAULT NULL" );

@@ -148,6 +148,7 @@ class CREA_Registros {
 		}
 
 		$wpdb->query( 'COMMIT' );
+		CREA_Consultas::invalidar( $base['id'] );
 		return $actual ? 'corregido' : 'creado';
 	}
 

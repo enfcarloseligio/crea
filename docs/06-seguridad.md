@@ -13,7 +13,8 @@ Nadie ve ni modifica registros sin una cuenta con permiso, y lo que alguien capt
 | Panel, auditoría y AJAX solo para administradores | `class-crea-admin.php` |
 | Consultas preparadas e identificadores limpios | Todo el plugin |
 | HTML con etiquetas, estilos y dominios permitidos | `sanitize_rich_html()` |
-| Datos escapados en atributos y en los cuadros | `view-table.php` |
+| Datos escapados en atributos y en los cuadros | `view-table-rows.php` y `view-table.php` |
+| Consultas y descargas con sesión, nonce y permiso; columnas solo de las variables registradas | `peticion_de_consulta()` y `CREA_Consultas` |
 | Fórmulas neutralizadas en los CSV | Tabla y auditoría |
 | Videos aislados (`sandbox`) y sin clases ni identificadores en el HTML | `limpiar_html()` |
 | Borrado de bases y variables a partir de los datos guardados | `class-crea-admin.php` |

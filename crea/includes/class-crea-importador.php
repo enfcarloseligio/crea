@@ -190,6 +190,7 @@ class CREA_Importador {
 				$salida['guardadas'], $salida['por_revisar'], count( $salida['omitidas'] ), $lote
 			) );
 			$wpdb->query( 'COMMIT' );
+			CREA_Consultas::invalidar( $base['id'] );
 		}
 		return $salida;
 	}
@@ -228,6 +229,7 @@ class CREA_Importador {
 
 		$conservados = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM `$tabla` WHERE crea_lote = %d", $lote ) );
 		$wpdb->update( $tabla_lotes, array( 'undone_at' => gmdate( 'Y-m-d H:i:s' ) ), array( 'id' => $lote ) );
+		CREA_Consultas::invalidar( $fila['form_id'] );
 		return array( 'borrados' => (int) $borrados, 'conservados' => $conservados );
 	}
 

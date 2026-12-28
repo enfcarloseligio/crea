@@ -381,6 +381,7 @@ class CREA_Admin {
             $wpdb->delete( $wpdb->prefix . 'crea_historial', array( 'form_id' => $id ), array( '%d' ) );
             $wpdb->delete( $wpdb->prefix . 'crea_lotes', array( 'form_id' => $id ), array( '%d' ) );
             $wpdb->delete( $table_forms, array( 'id' => $id ), array( '%d' ) );
+            CREA_Consultas::olvidar( $id );
             
             $log_payload = array( 'user' => $user_snapshot, 'base_slug' => $slug, 'base_name' => $base_name, 'diff' => $diff );
             $wpdb->insert( $table_audit, array('form_id' => $id, 'action_type' => 'delete', 'changes_json' => wp_json_encode($log_payload), 'user_id' => $current_user_id, 'created_at' => $current_time) );
@@ -526,6 +527,7 @@ class CREA_Admin {
             $log_payload = array('user' => $user_snapshot, 'base_slug' => $base_info->form_slug, 'base_name' => $base_info->form_name, 'diff' => $diff);
             $wpdb->insert( $table_audit, array('form_id' => $base_id, 'action_type' => 'add_col', 'changes_json' => wp_json_encode($log_payload), 'user_id' => $current_user_id, 'created_at' => $current_time) );
 
+            CREA_Consultas::indices( $base_id );
             wp_redirect( admin_url( 'admin.php?page=' . $this->plugin_name . '-builder&tab=variables&base_id=' . $base_id . '&msg=var_created' ) );
             exit;
         }
@@ -653,6 +655,7 @@ class CREA_Admin {
                     $sql_type = $this->tipo_sql( $new_type, $config );
 
                     if ($old_field['field_slug'] !== $new_slug || $old_field['field_type'] !== $new_type || $old_field['config'] !== $new_config_json) {
+                        CREA_Consultas::quitar_indice( $physical_table, $var_id );
                         if ( false === $wpdb->query("ALTER TABLE `$physical_table` CHANGE COLUMN `{$old_field['field_slug']}` `$new_slug` $sql_type") ) {
                             error_log( '[CREA] No se pudo cambiar la columna ' . $old_field['field_slug'] . ': ' . $wpdb->last_error );
                             wp_die( 'La base de datos no permitió cambiar la variable. No se guardó ningún cambio.', '', array( 'back_link' => true ) );
@@ -705,6 +708,7 @@ class CREA_Admin {
                 $wpdb->insert( $table_audit, array('form_id' => $base_id, 'action_type' => 'edit_col', 'changes_json' => wp_json_encode($log_payload), 'user_id' => $current_user_id, 'created_at' => $current_time) );
             }
             
+            CREA_Consultas::indices( $base_id );
             wp_redirect( admin_url( 'admin.php?page=' . $this->plugin_name . '-builder&tab=variables&base_id=' . $base_id . '&msg=var_updated' ) );
             exit;
         }
@@ -744,6 +748,7 @@ class CREA_Admin {
             
             $wpdb->insert( $table_audit, array('form_id' => $base_id, 'action_type' => 'delete_col', 'changes_json' => wp_json_encode($log_payload), 'user_id' => $current_user_id, 'created_at' => $current_time) );
             
+            CREA_Consultas::indices( $base_id );
             wp_redirect( admin_url( 'admin.php?page=' . $this->plugin_name . '-builder&tab=variables&base_id=' . $base_id . '&msg=var_deleted' ) );
             exit;
         }

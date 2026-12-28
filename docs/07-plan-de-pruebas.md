@@ -1,7 +1,7 @@
 # 🧪 Plan de pruebas
 
 > [!NOTE]
-> Casilla marcada = comprobado en la 0.29.0, con WordPress 7.2 y PHP 8.4 en un sitio de prueba.
+> Casilla marcada = comprobado hasta la 0.30.0, con WordPress 7.2 y PHP 8.4 en un sitio de prueba. Desde la 0.30.0, también en MariaDB 11.4.
 
 ## 🧱 Constructor
 
@@ -44,11 +44,13 @@
 ## 📊 Tabla
 
 - [x] Con 60 registros hay tres páginas y los botones cambian de página.
-- [ ] Búsqueda, orden, columnas y filtros.
+- [x] Búsqueda, orden y filtros: 41 comprobaciones contra un cálculo aparte.
+- [x] Con 100,000 registros, cada consulta tarda menos de medio segundo.
+- [ ] Elección de columnas.
 - [ ] Zona horaria y pantalla completa.
-- [ ] Descarga en CSV, Excel, JSON y PDF con los filtros aplicados.
+- [x] Descarga en CSV, Excel, JSON y PDF con los filtros aplicados.
 - [x] El CSV trae la fecha y el capturista como se ven en pantalla.
-- [ ] Más de 5,000 registros muestran el aviso de límite.
+- [x] Pasar del límite de un formato muestra el aviso.
 
 ## 🔐 Seguridad
 
@@ -64,6 +66,7 @@
 - [x] Borrar una base con el identificador de otra solo borra la indicada.
 - [x] No se aceptan identificadores reservados ni repetidos.
 - [x] Exportar la auditoría sin nonce se rechaza.
+- [x] Las consultas y descargas sin sesión, sin permiso o con columnas no permitidas se rechazan.
 
 ## 📱 Pantallas
 

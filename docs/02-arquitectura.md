@@ -35,10 +35,11 @@ crea/                      ← repositorio
         ├── class-crea-permisos.php    ← quién puede hacer qué en cada base
         ├── class-crea-relaciones.php  ← ligas entre bases
         ├── class-crea-registros.php   ← validación, guardado e historial
+        ├── class-crea-consultas.php   ← búsqueda, filtros, páginas, caché e índices
         ├── class-crea-db.php          ← tablas maestras y comprobaciones de estructura
         └── shortcodes/
             ├── class-crea-shortcodes.php   ← permisos, guardado y limpieza de HTML
-            └── views/                      ← formulario, tabla y tabla con edición
+            └── views/                      ← formulario, tabla, sus renglones y tabla con edición
 ```
 
 > [!NOTE]

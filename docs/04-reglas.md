@@ -18,7 +18,7 @@
 - Toda acción comprueba **nonce y permiso**. El nonce solo no basta.
 - Toda consulta con datos variables usa `$wpdb->prepare()`.
 - Lo que llega de `$_POST` pasa por `wp_unslash()` y por la función de limpieza de su tipo.
-- Los datos capturados que van en un atributo usan `$attr_dato()` en `view-table.php`, no `esc_attr()`: este último respeta las entidades ya escritas y el navegador las convierte en etiquetas.
+- Los datos capturados que van en un atributo usan `$attr_dato()` en `view-table-rows.php`, no `esc_attr()`: este último respeta las entidades ya escritas y el navegador las convierte en etiquetas.
 - En JavaScript, un dato solo entra a `innerHTML` después de `escaparHTML()`. La única excepción es el editor HTML, que ya llega limpio del servidor.
 
 ## 🌿 Git y versiones

@@ -18,6 +18,8 @@ class CREA_Shortcodes {
         add_action( 'template_redirect', array( $this, 'process_form_submission' ) );
         add_action( 'template_redirect', array( $this, 'enviar_cabeceras_sin_cache' ) );
         add_action( 'wp_ajax_crea_historial', array( $this, 'ajax_historial' ) );
+        add_action( 'wp_ajax_crea_consultar', array( $this, 'ajax_consultar' ) );
+        add_action( 'wp_ajax_crea_exportar', array( $this, 'ajax_exportar' ) );
     }
 
     /**
@@ -206,6 +208,79 @@ class CREA_Shortcodes {
         check_ajax_referer( 'crea_historial_' . $base_id, 'security' );
         if ( ! self::puede( 'editar', $base_id ) ) wp_send_json_error( 'Tu cuenta no tiene permiso para ver el historial.', 403 );
         wp_send_json_success( CREA_Registros::historial( $base_id, $registro_id ) );
+    }
+
+    /**
+     * Renglones de una página de la tabla, ya escapados.
+     */
+    private function filas_html( $origen, $records, $is_editor_mode ) {
+        $form   = $origen['base'];
+        $fields = $origen['variables'];
+        ob_start();
+        include plugin_dir_path( __FILE__ ) . 'views/view-table-rows.php';
+        return ob_get_clean();
+    }
+
+    /**
+     * Revisa el permiso de una consulta y devuelve la base, los filtros y si es la vista de corrección.
+     * Si algo falla, responde el error y termina.
+     */
+    private function peticion_de_consulta() {
+        $base_id = isset( $_POST['base_id'] ) ? intval( $_POST['base_id'] ) : 0;
+        if ( ! check_ajax_referer( 'crea_consultar_' . $base_id, 'security', false ) ) wp_send_json_error( 'Tu sesión cambió o terminó. Recarga la página.', 403 );
+        $editor = isset( $_POST['modo'] ) && $_POST['modo'] === 'editor';
+        if ( ! self::puede( $editor ? 'editar' : 'consultar', $base_id ) ) wp_send_json_error( 'Tu cuenta no tiene permiso para consultar esta base.', 403 );
+        $origen = CREA_Consultas::origen( $base_id );
+        if ( ! $origen ) wp_send_json_error( 'La base ya no existe.', 404 );
+        $pedido = isset( $_POST['consulta'] ) && is_string( $_POST['consulta'] ) ? json_decode( wp_unslash( $_POST['consulta'] ), true ) : null;
+        return array( $origen, CREA_Consultas::limpiar( $pedido ), $editor );
+    }
+
+    /**
+     * Responde una página de la tabla.
+     */
+    public function ajax_consultar() {
+        list( $origen, $pedido, $editor ) = $this->peticion_de_consulta();
+        $consulta = CREA_Consultas::pagina( $origen, $pedido, is_user_logged_in() );
+        wp_send_json_success( array(
+            'filas'   => $this->filas_html( $origen, $consulta['registros'], $editor ),
+            'total'   => $consulta['total'],
+            'pagina'  => $consulta['pagina'],
+            'paginas' => $consulta['paginas'],
+        ) );
+    }
+
+    /**
+     * Responde una parte de la descarga, con las columnas elegidas.
+     */
+    public function ajax_exportar() {
+        list( $origen, $pedido ) = $this->peticion_de_consulta();
+        if ( ! self::puede( 'descargar', $origen['base']['id'] ) ) wp_send_json_error( 'Tu cuenta no tiene permiso para descargar esta base.', 403 );
+
+        $sistema   = is_user_logged_in();
+        $variables = array_column( $origen['variables'], null, 'field_slug' );
+        $permitido = array_merge( $sistema ? array( 'id', 'created_at', 'created_by' ) : array(), array_keys( $variables ) );
+        $pedidas   = isset( $_POST['columnas'] ) && is_string( $_POST['columnas'] ) ? json_decode( wp_unslash( $_POST['columnas'] ), true ) : null;
+        $columnas  = array_values( array_filter( (array) $pedidas, function( $c ) use ( $permitido ) { return is_string( $c ) && in_array( $c, $permitido, true ); } ) );
+        if ( ! $columnas || count( $columnas ) !== count( (array) $pedidas ) ) wp_send_json_error( 'Elige al menos una columna. Si el problema sigue, recarga la página.', 400 );
+
+        $registros   = CREA_Consultas::parte( $origen, $pedido, $sistema, isset( $_POST['parte'] ) ? intval( $_POST['parte'] ) : 0 );
+        $capturistas = in_array( 'created_by', $columnas, true ) ? CREA_Consultas::capturistas( array_values( array_unique( array_filter( array_map( 'intval', array_column( $registros, 'created_by' ) ) ) ) ) ) : array();
+        $configs     = array_map( function( $v ) { return json_decode( (string) $v['config'], true ) ?: array(); }, $variables );
+        $filas       = array();
+        foreach ( $registros as $registro ) {
+            $fila = array();
+            foreach ( $columnas as $columna ) {
+                $valor = isset( $registro[ $columna ] ) ? (string) $registro[ $columna ] : '';
+                if ( $columna === 'created_at' ) $valor = (int) strtotime( $valor . ' UTC' );
+                elseif ( $columna === 'created_by' ) $valor = isset( $capturistas[ (int) $valor ] ) ? $capturistas[ (int) $valor ] : 'Desconocido';
+                elseif ( $columna !== 'id' && $variables[ $columna ]['field_type'] === 'relation' ) $valor = CREA_Relaciones::etiqueta( $configs[ $columna ], $valor );
+                elseif ( $columna !== 'id' && $variables[ $columna ]['field_type'] === 'text_html' ) $valor = $this->sanitize_rich_html( $valor );
+                $fila[] = $valor;
+            }
+            $filas[] = $fila;
+        }
+        wp_send_json_success( array( 'filas' => $filas, 'sigue' => count( $registros ) === CREA_Consultas::POR_PARTE ) );
     }
 
     /**
@@ -412,27 +487,14 @@ class CREA_Shortcodes {
         $this->excluir_de_cache();
         if ( ! self::puede( 'consultar', $base_id ) ) return $this->aviso_sin_permiso();
 
-        global $wpdb;
-        $table_forms = $wpdb->prefix . 'crea_forms';
-        $table_fields = $wpdb->prefix . 'crea_fields';
-
-        $form = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM $table_forms WHERE id = %d", $base_id ), ARRAY_A );
-        if ( ! $form ) {
-            return '<p style="color:var(--crea-danger);">Error: Estructura de base de datos inexistente.</p>';
+        $origen = CREA_Consultas::origen( $base_id );
+        if ( ! $origen ) {
+            return '<p style="color:var(--crea-danger);">Error: La base de datos no existe o no tiene variables.</p>';
         }
-
-        $physical_table = $wpdb->prefix . "crea_data_" . $form['form_slug'];
-
-        if ( ! CREA_DB::tabla_existe( $physical_table ) ) {
-            return '<p style="color:var(--crea-danger);">Error: Estructura física de datos no localizada en el servidor.</p>';
-        }
-
-        $fields = $wpdb->get_results( $wpdb->prepare( 
-            "SELECT * FROM $table_fields WHERE form_id = %d AND is_system = 0 ORDER BY field_order ASC, id ASC", 
-            $base_id 
-        ), ARRAY_A );
-
-        $records = $wpdb->get_results( "SELECT * FROM `$physical_table` ORDER BY created_at DESC", ARRAY_A );
+        $form     = $origen['base'];
+        $fields   = $origen['variables'];
+        $resumen  = CREA_Consultas::resumen( $origen );
+        $consulta = CREA_Consultas::pagina( $origen, CREA_Consultas::limpiar( array() ), is_user_logged_in() );
 
         ob_start();
         include plugin_dir_path( __FILE__ ) . 'views/view-table.php';
@@ -450,25 +512,14 @@ class CREA_Shortcodes {
         $this->excluir_de_cache();
         if ( ! self::puede( 'editar', $base_id ) ) return $this->aviso_sin_permiso();
 
-        global $wpdb;
-        $table_forms = $wpdb->prefix . 'crea_forms';
-        $table_fields = $wpdb->prefix . 'crea_fields';
-
-        $form = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM $table_forms WHERE id = %d", $base_id ), ARRAY_A );
-        if ( ! $form ) return '<p style="color:var(--crea-danger);">Error: Estructura de base de datos inexistente.</p>';
-
-        $physical_table = $wpdb->prefix . "crea_data_" . $form['form_slug'];
-
-        if ( ! CREA_DB::tabla_existe( $physical_table ) ) {
-            return '<p style="color:var(--crea-danger);">Error: Estructura física de datos no localizada en el servidor.</p>';
+        $origen = CREA_Consultas::origen( $base_id );
+        if ( ! $origen ) {
+            return '<p style="color:var(--crea-danger);">Error: La base de datos no existe o no tiene variables.</p>';
         }
-
-        $fields = $wpdb->get_results( $wpdb->prepare( 
-            "SELECT * FROM $table_fields WHERE form_id = %d AND is_system = 0 ORDER BY field_order ASC, id ASC", 
-            $base_id 
-        ), ARRAY_A );
-
-        $records = $wpdb->get_results( "SELECT * FROM `$physical_table` ORDER BY created_at DESC", ARRAY_A );
+        $form     = $origen['base'];
+        $fields   = $origen['variables'];
+        $resumen  = CREA_Consultas::resumen( $origen );
+        $consulta = CREA_Consultas::pagina( $origen, CREA_Consultas::limpiar( array() ), is_user_logged_in() );
 
         ob_start();
         include plugin_dir_path( __FILE__ ) . 'views/view-table-editor.php';

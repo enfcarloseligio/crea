@@ -24,6 +24,8 @@
 
 ## ADR-005 — Filtros y descargas en el navegador
 
+> Sustituida por la ADR-014 en la 0.30.0.
+
 **Decisión:** la tabla recibe todos los registros y el navegador busca, filtra y exporta.
 **Razón:** respuesta inmediata y menos consultas.
 **Consecuencias:** no sirve para bases grandes; la descarga se limita a 5,000 registros. Se revisará en la [T-006](08-tareas.md).
@@ -69,6 +71,12 @@
 **Decisión:** un renglón con errores puede entrar marcado «por revisar», sin el dato dudoso y con su valor en una nota.
 **Razón:** los archivos reales traen errores, y corregirlos dentro deja historial.
 **Consecuencias:** un registro puede tener vacío un dato obligatorio hasta que alguien lo corrija.
+
+## ADR-014 — Las consultas se hacen en el servidor
+
+**Decisión:** la base de datos busca, filtra, ordena y cuenta; el navegador recibe una página, ya escapada.
+**Razón:** enviar todos los registros no servía para bases grandes y mostraba más datos de los necesarios.
+**Consecuencias:** cada filtro es una consulta. Los nombres de columna salen de las variables registradas, nunca de la petición. Todo cambio en los registros debe llamar a `CREA_Consultas::invalidar()`. El constructor de tableros usará este motor.
 
 ## ADR-007 — Historia de Git por versión
 

@@ -17,42 +17,12 @@ $front_colors = wp_parse_args( get_option( 'crea_front_colors', [] ), $default_f
 $is_editor_mode = isset($is_editor_mode) ? $is_editor_mode : false;
 $is_logged_in = is_user_logged_in();
 
-// Extracción de identificadores únicos para listados de filtrado
-$capturistas = [];
-if ( $is_logged_in ) {
-    foreach ( $records as $r ) {
-        $uid = $r['created_by'];
-        if ( $uid && !isset($capturistas[$uid]) ) {
-            $u = get_userdata($uid);
-            $capturistas[$uid] = $u ? $u->display_name : 'ID: ' . $uid;
-        }
-    }
-}
-
-// Atributos con datos capturados: codifica también las entidades ya escritas (esc_attr() las respeta y
-// el navegador las convertiría en etiquetas al leer el atributo)
-$attr_dato = function( $valor ) {
-    return htmlspecialchars( (string) $valor, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8', true );
-};
-
-// Los registros guardados pasan por la misma limpieza de HTML que los nuevos
-$campos_html = [];
-foreach ( $fields as $f ) {
-    if ( $f['field_type'] === 'text_html' ) $campos_html[] = $f['field_slug'];
-}
-
-$relaciones = [];
-foreach ( $fields as $f ) {
-    $config_rel = $f['field_type'] === 'relation' ? ( json_decode( (string) $f['config'], true ) ?: [] ) : [];
-    if ( CREA_Relaciones::es_clave( $config_rel ) ) $relaciones[ $f['field_slug'] ] = $config_rel;
-}
+// Valores que ofrecen los filtros. Los registros se piden por páginas
+$capturistas = $is_logged_in ? CREA_Consultas::capturistas( $resumen['capturistas'] ) : [];
 
 $dynamic_filters = [];
 foreach ( $fields as $f ) {
-    $conf = json_decode($f['config'], true) ?: [];
-    if ( isset($conf['is_filterable']) && $conf['is_filterable'] == 1 ) {
-        $dynamic_filters[] = $f;
-    }
+    if ( CREA_Consultas::es_filtrable( $f ) ) $dynamic_filters[] = $f;
 }
 ?>
 
@@ -201,6 +171,7 @@ foreach ( $fields as $f ) {
     #crea-visor-<?php echo $base_id; ?> .crea-pagination-controls button:hover:not(:disabled) { border-color: var(--crea-front-primary); color: var(--crea-front-primary); }
     #crea-visor-<?php echo $base_id; ?> .crea-pagination-controls button:disabled { opacity: 0.4; cursor: not-allowed; }
     #crea-visor-<?php echo $base_id; ?> .crea-pagination-controls button.active { background: var(--crea-front-primary); color: #fff; border-color: var(--crea-front-primary); }
+    #crea-visor-<?php echo $base_id; ?> .crea-frontend-table[aria-busy] tbody { opacity: 0.5; }
     #crea-visor-<?php echo $base_id; ?> .crea-empty-state { padding: 50px; text-align: center; opacity: 0.7; }
 
     /* Contenedores Modales y Superposiciones */
@@ -274,7 +245,7 @@ foreach ( $fields as $f ) {
         </div>
     </div>
 
-    <?php if ( empty($records) ) : ?>
+    <?php if ( ! $resumen['total'] ) : ?>
         <div class="crea-empty-state">
             <span style="font-size: 40px; display: block; margin-bottom: 10px; opacity: 0.3;">📭</span>
             No existen registros almacenados en esta base de datos actualmente.
@@ -345,7 +316,13 @@ foreach ( $fields as $f ) {
                         <label class="crea-flt-lbl"><?php echo esc_html($f['field_name']); ?></label>
                         <select class="flt-dynamic crea-filter-select2" data-slug="<?php echo esc_attr($f['field_slug']); ?>">
                             <option value="">-- Todos --</option>
+                            <?php foreach ( CREA_Consultas::opciones_de( $f, $resumen ) as $valor_op => $texto_op ) : ?>
+                                <option value="<?php echo esc_attr( $valor_op ); ?>"><?php echo esc_html( $texto_op ); ?></option>
+                            <?php endforeach; ?>
                         </select>
+                        <?php if ( count( $resumen['opciones'][ $f['field_slug'] ] ) > CREA_Consultas::MAX_OPCIONES ) : ?>
+                            <small>Tiene demasiados valores para mostrarlos todos: usa el buscador.</small>
+                        <?php endif; ?>
                     </div>
                     <?php endforeach; ?>
                 </div>
@@ -371,7 +348,7 @@ foreach ( $fields as $f ) {
                 <div class="crea-control-item">
                     <span>Mostrar</span>
                     <select class="crea-per-page">
-                        <option value="25">25</option><option value="50">50</option><option value="100">100</option><option value="all">Todos</option>
+                        <?php foreach ( CREA_Consultas::POR_PAGINA as $cuantos ) : ?><option value="<?php echo intval( $cuantos ); ?>"><?php echo intval( $cuantos ); ?></option><?php endforeach; ?>
                     </select>
                 </div>
                 
@@ -386,7 +363,7 @@ foreach ( $fields as $f ) {
                     </label>
                 </div>
 
-                <?php $por_revisar = count( array_filter( array_column( $records, 'crea_revision' ) ) ); if ( $is_editor_mode && $por_revisar ) : ?>
+                <?php $por_revisar = $resumen['por_revisar']; if ( $is_editor_mode && $por_revisar ) : ?>
                 <label class="crea-control-item"><input type="checkbox" class="crea-solo-revisar"> Solo por revisar (<?php echo intval( $por_revisar ); ?>)</label>
                 <?php endif; ?>
                 <?php if ( CREA_Permisos::puede( 'descargar', $base_id ) ) : ?>
@@ -418,99 +395,28 @@ foreach ( $fields as $f ) {
                         <?php endif; ?>
                         
                         <?php if ($is_logged_in) : ?>
-                            <th data-sort="number" data-sys="true">ID <span class="sort-icon">↕</span></th>
-                            <th data-sort="number" data-sys="true">Fecha de Captura <span class="sort-icon">↕</span></th>
-                            <th data-sort="string" data-sys="true">Capturista <span class="sort-icon">↕</span></th>
+                            <th data-sort="number" data-sys="true" data-col="id">ID <span class="sort-icon">↕</span></th>
+                            <th data-sort="number" data-sys="true" data-col="created_at">Fecha de Captura <span class="sort-icon">↕</span></th>
+                            <th data-sort="string" data-sys="true" data-col="created_by">Capturista <span class="sort-icon">↕</span></th>
                         <?php endif; ?>
                         
                         <?php 
                         foreach ( $fields as $field ) {
                             $sort_type = in_array($field['field_type'], ['num_discrete', 'num_continuous']) ? 'number' : 'string';
-                            echo '<th data-sort="'.$sort_type.'" data-name="'.esc_attr($field['field_name']).'">' . esc_html( $field['field_name'] ) . ' <span class="sort-icon">↕</span></th>';
+                            echo '<th data-sort="'.$sort_type.'" data-name="'.esc_attr($field['field_name']).'" data-col="'.esc_attr($field['field_slug']).'">' . esc_html( $field['field_name'] ) . ' <span class="sort-icon">↕</span></th>';
                         }
                         ?>
                         <th class="crea-column-sticky-right" style="width: 80px; text-align: center;" data-always-visible="true">Detalles</th>
                     </tr>
                 </thead>
                 <tbody>
-                    <?php foreach ( $records as $row ) : 
-                        foreach ( $campos_html as $campo_html ) {
-                            if ( ! empty( $row[$campo_html] ) ) $row[$campo_html] = $this->sanitize_rich_html( $row[$campo_html] );
-                        }
-                        // En una relación se muestra el texto actual; el identificador viaja aparte para poder corregirla
-                        $claves = [];
-                        foreach ( $relaciones as $slug_rel => $config_rel ) {
-                            if ( ! isset( $row[$slug_rel] ) || $row[$slug_rel] === '' ) continue;
-                            $claves[$slug_rel] = (string) $row[$slug_rel];
-                            $row[$slug_rel]    = CREA_Relaciones::etiqueta( $config_rel, $row[$slug_rel] );
-                        }
-                        if ( $claves ) $row['#claves'] = $claves;
-                        $json_attr = ' data-json="'.$attr_dato( wp_json_encode($row) ).'"';
-                    ?>
-                    <tr class="crea-data-row"<?php echo $json_attr; ?>>
-                        
-                        <?php if ($is_editor_mode) : ?>
-                        <td class="crea-column-sticky-left" style="text-align: center;">
-                            <button type="button" class="crea-btn-action crea-btn-edit" data-id="<?php echo esc_attr($row['id']); ?>" title="Editar Registro">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
-                                Editar
-                            </button>
-                            <?php if ( ! empty( $row['crea_revision'] ) ) : ?><span class="crea-por-revisar">Por revisar</span><?php endif; ?>
-                            <?php if ( CREA_Registros::lleva_historial( $form ) ) : ?>
-                            <button type="button" class="crea-btn-cell crea-btn-historial" data-id="<?php echo esc_attr($row['id']); ?>" aria-label="Historial del registro <?php echo esc_attr($row['id']); ?>">Historial</button>
-                            <?php endif; ?>
-                        </td>
-                        <?php endif; ?>
-
-                        <?php if ($is_logged_in) : ?>
-                            <td class="crea-cell-sys" data-val="<?php echo esc_attr($row['id']); ?>"><?php echo esc_html( $row['id'] ); ?></td>
-                            <?php $timestamp_utc = (int) strtotime( (string) $row['created_at'] . ' UTC' ); ?>
-                            <td class="crea-cell-date" data-val="<?php echo $timestamp_utc; ?>" data-timestamp="<?php echo $timestamp_utc; ?>"></td>
-                            <td class="crea-cell-user crea-cell-sys" data-val="<?php echo esc_attr($row['created_by']); ?>">
-                                <?php echo isset($capturistas[$row['created_by']]) ? esc_html($capturistas[$row['created_by']]) : 'Desconocido'; ?>
-                            </td>
-                        <?php endif; ?>
-                        
-                        <?php 
-                        foreach ( $fields as $field ) {
-                            $slug = $field['field_slug'];
-                            $value = isset($row[$slug]) ? $row[$slug] : '';
-                            $conf = json_decode($field['config'], true) ?: [];
-                            $cell_class = in_array($field['field_type'], ['text_long', 'text_html']) ? 'crea-cell-longtext' : '';
-                            
-                            if ($field['field_type'] === 'time') {
-                                $cell_class .= ' crea-cell-time';
-                                $sys_tz = isset($conf['time_zone']) ? $conf['time_zone'] : 'UTC';
-                                $sys_format = isset($conf['time_format']) ? $conf['time_format'] : '24h';
-                                echo '<td class="'.trim($cell_class).'" data-slug="'.esc_attr($slug).'" data-val="'.$attr_dato($value).'" data-raw="'.$attr_dato($value).'" data-tz="'.esc_attr($sys_tz).'" data-format="'.esc_attr($sys_format).'"></td>';
-                            } else {
-                                $is_html = ($field['field_type'] === 'text_html');
-                                $display_val = $value;
-                                
-                                if ($is_html) {
-                                    $display_val = '<button type="button" class="crea-btn-cell crea-btn-view-html" data-slug="'.esc_attr($slug).'">Ver Diseño</button>';
-                                } elseif (mb_strlen($value) > 255) {
-                                    $display_val = esc_html( mb_substr( wp_strip_all_tags( $value ), 0, 255 ) ) . ' [...]';
-                                } else {
-                                    $display_val = nl2br(esc_html($value));
-                                }
-
-                                echo '<td class="'.trim($cell_class).'" data-slug="'.esc_attr($slug).'" data-type="'.esc_attr($field['field_type']).'" data-val="'.$attr_dato($value).'">' . $display_val . '</td>';
-                            }
-                        }
-                        ?>
-
-                        <td class="crea-column-sticky-right" style="text-align: center;">
-                            <button type="button" class="crea-btn-cell crea-btn-view-full">Ver</button>
-                        </td>
-                    </tr>
-                    <?php endforeach; ?>
+                    <?php echo $this->filas_html( $origen, $consulta['registros'], $is_editor_mode ); ?>
                 </tbody>
             </table>
         </div>
 
         <div class="crea-table-footer">
-            <div class="crea-table-info">Mostrando 0 a 0 de 0 registros</div>
+            <div class="crea-table-info" role="status"></div>
             <div class="crea-pagination"><div id="crea-pagination-bottom" class="crea-pagination-controls"></div></div>
         </div>
 
@@ -524,7 +430,7 @@ foreach ( $fields as $f ) {
         <h3 style="margin: 0 0 15px 0; font-size: 1.5em; color: #0f172a;">Límite Superado</h3>
         <p style="color: #475569; font-size: 14px; line-height: 1.6; margin-bottom: 25px;">
             Estás intentando exportar <strong id="crea-export-count-<?php echo $base_id; ?>" style="color: #0f172a; font-size: 16px;">0</strong> registros.<br><br>
-            Esto supera la capacidad segura de <strong>5,000 registros</strong> para el entorno cliente. Para extracciones masivas, contacta al administrador del sistema.
+            Esto supera la capacidad segura de <strong id="crea-export-max-<?php echo $base_id; ?>">5,000 registros</strong> para este formato. Reduce los registros con los filtros o usa CSV.
         </p>
         <button type="button" class="crea-btn-action crea-btn-close-limit" style="margin: 0 auto;">Entendido</button>
     </div>
@@ -733,15 +639,13 @@ document.addEventListener('DOMContentLoaded', function() {
     applyColumnVisibility(); 
 
     if (typeof jQuery !== 'undefined' && jQuery.fn.select2) {
-        jQuery('.crea-tz-select').select2();
-        jQuery('.crea-tz-select').on('change', updateDatesAndTimes);
+        jQuery(wrapper).find('.crea-tz-select').select2();
+        jQuery(wrapper).find('.crea-tz-select').on('change', updateDatesAndTimes);
     }
 
     const tzSelect = wrapper.querySelector('.crea-tz-select');
-    const saveTzCheckbox = document.getElementById('crea-save-tz');
-    const allRows = Array.from(wrapper.querySelectorAll('.crea-data-row'));
-    // La vista de corrección necesita también las filas que no están en la página visible
-    window.creaFilas = Object.assign(window.creaFilas || {}, { [baseId]: allRows });
+    const saveTzCheckbox = wrapper.querySelector('#crea-save-tz');
+    const tbody = mainTable.querySelector('tbody');
     let systemTz = '<?php echo esc_js($system_tz); ?>';
 
     // WordPress puede usar un desfase (-06:00) que no está en la lista ni todos los navegadores aceptan
@@ -772,7 +676,7 @@ document.addEventListener('DOMContentLoaded', function() {
         if (saveTzCheckbox.checked) localStorage.setItem('crea_tz_preference', selectedTz);
         else localStorage.removeItem('crea_tz_preference');
 
-        allRows.forEach(row => {
+        tbody.querySelectorAll('.crea-data-row').forEach(row => {
             try {
                 const dateCell = row.querySelector('.crea-cell-date');
                 if(dateCell) {
@@ -808,18 +712,18 @@ document.addEventListener('DOMContentLoaded', function() {
     const filtersPanel = document.getElementById(`crea-filters-panel-${baseId}`);
     const searchInput = wrapper.querySelector('.crea-search-input');
     
-    const dateSwitch = document.getElementById('date_filter_mode_switch');
-    const lblMonth = document.getElementById('lbl-switch-month');
-    const lblRange = document.getElementById('lbl-switch-range');
-    const groupMonth = document.getElementById('filter-date-month-group');
-    const groupRange = document.getElementById('filter-date-range-group');
+    const dateSwitch = wrapper.querySelector('#date_filter_mode_switch');
+    const lblMonth = wrapper.querySelector('#lbl-switch-month');
+    const lblRange = wrapper.querySelector('#lbl-switch-range');
+    const groupMonth = wrapper.querySelector('#filter-date-month-group');
+    const groupRange = wrapper.querySelector('#filter-date-range-group');
     
-    const fltYear = document.getElementById('flt-year');
-    const fltMonth = document.getElementById('flt-month');
-    const fltStartDate = document.getElementById('flt-start-date');
-    const fltEndDate = document.getElementById('flt-end-date');
-    const fltUser = document.getElementById('flt-user'); 
-    const fltDynamics = document.querySelectorAll('.flt-dynamic');
+    const fltYear = wrapper.querySelector('#flt-year');
+    const fltMonth = wrapper.querySelector('#flt-month');
+    const fltStartDate = wrapper.querySelector('#flt-start-date');
+    const fltEndDate = wrapper.querySelector('#flt-end-date');
+    const fltUser = wrapper.querySelector('#flt-user'); 
+    const fltDynamics = wrapper.querySelectorAll('.flt-dynamic');
     
     const monthNames = {'01':'Enero','02':'Febrero','03':'Marzo','04':'Abril','05':'Mayo','06':'Junio','07':'Julio','08':'Agosto','09':'Septiembre','10':'Octubre','11':'Noviembre','12':'Diciembre'};
 
@@ -844,21 +748,8 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     if (fltYear) {
-        const dateMap = {}; 
-        allRows.forEach(row => {
-            const dateCell = row.querySelector('.crea-cell-date');
-            if (dateCell) {
-                const ts = parseInt(dateCell.getAttribute('data-timestamp'));
-                if(ts && !isNaN(ts)) {
-                    const d = new Date(ts * 1000);
-                    const y = d.getUTCFullYear().toString();
-                    const m = (d.getUTCMonth() + 1).toString().padStart(2, '0');
-                    if(!dateMap[y]) dateMap[y] = new Set();
-                    dateMap[y].add(m);
-                }
-            }
-        });
-
+        // Años y meses con registros, en hora UTC
+        const dateMap = <?php echo wp_json_encode( (object) ( $is_logged_in ? $resumen['meses'] : [] ) ); ?>;
         Object.keys(dateMap).sort().reverse().forEach(y => { fltYear.appendChild(new Option(y, y)); });
 
         const handleYearChange = (e) => {
@@ -866,7 +757,7 @@ document.addEventListener('DOMContentLoaded', function() {
             const val = e.target ? e.target.value : e; 
             if (val) {
                 fltMonth.disabled = false;
-                Array.from(dateMap[val]).sort().forEach(m => fltMonth.appendChild(new Option(`Mes ${m} ${monthNames[m]}`, m)));
+                dateMap[val].forEach(m => fltMonth.appendChild(new Option(`Mes ${m} ${monthNames[m]}`, m)));
             } else {
                 fltMonth.disabled = true;
             }
@@ -881,120 +772,98 @@ document.addEventListener('DOMContentLoaded', function() {
         fltEndDate.addEventListener('change', applyFilters);
     }
     
-    fltDynamics.forEach(select => {
-        const slug = select.getAttribute('data-slug');
-        const uniqueVals = new Set();
-        allRows.forEach(r => {
-            const cell = r.querySelector(`td[data-slug="${slug}"]`);
-            if (cell) {
-                const val = cell.getAttribute('data-val').trim();
-                if(val) uniqueVals.add(val);
-            }
-        });
-        Array.from(uniqueVals).sort().forEach(v => select.appendChild(new Option(v, v)));
-    });
-
     if (typeof jQuery !== 'undefined' && jQuery.fn.select2) {
-        jQuery('.crea-filter-select2').select2({ width: '100%', dropdownAutoWidth: true });
-        jQuery('#flt-month, #flt-user, .flt-dynamic').on('change', applyFilters);
+        jQuery(wrapper).find('.crea-filter-select2').select2({ width: '100%', dropdownAutoWidth: true });
+        jQuery(wrapper).find('#flt-month, #flt-user, .flt-dynamic').on('change', applyFilters);
     } else {
         if(fltMonth) fltMonth.addEventListener('change', applyFilters);
         if(fltUser) fltUser.addEventListener('change', applyFilters);
         fltDynamics.forEach(sel => sel.addEventListener('change', applyFilters));
     }
     
-    searchInput.addEventListener('input', applyFilters);
+    // Mientras se escribe se espera un momento, para no consultar con cada letra
+    let espera;
+    searchInput.addEventListener('input', () => { clearTimeout(espera); espera = setTimeout(applyFilters, 350); });
     const soloRevisar = wrapper.querySelector('.crea-solo-revisar');
     if (soloRevisar) soloRevisar.addEventListener('change', applyFilters);
 
-    let filteredRows = [...allRows];
-    function applyFilters() {
-        const query = searchInput.value.toLowerCase().trim();
-        const mode = (dateSwitch && dateSwitch.checked) ? 'range' : 'month';
-        const selY = fltYear ? fltYear.value : '';
-        const selM = fltMonth ? fltMonth.value : '';
-        const selStart = (fltStartDate && fltStartDate.value) ? new Date(fltStartDate.value + 'T00:00:00').getTime() : null;
-        const selEnd = (fltEndDate && fltEndDate.value) ? new Date(fltEndDate.value + 'T23:59:59').getTime() : null;
-        const selUser = fltUser ? fltUser.value : '';
+    // ==========================================
+    // CONSULTAS AL SERVIDOR
+    // Filtros, orden y páginas se piden a CREA_Consultas; aquí solo llega la página visible.
+    // ==========================================
+    const infoText = wrapper.querySelector('.crea-table-info');
+    const paginationTop = wrapper.querySelector('#crea-pagination-top');
+    const paginationBottom = wrapper.querySelector('#crea-pagination-bottom');
+    const perPageSelect = wrapper.querySelector('.crea-per-page');
+    const estado = <?php echo wp_json_encode( [ 'total' => $consulta['total'], 'pagina' => $consulta['pagina'], 'paginas' => $consulta['paginas'] ] ); ?>;
+    let orden = '';
+    let asc = true;
+    let enCurso = null;
 
-        const dynActive = [];
-        fltDynamics.forEach(sel => { if(sel.value) dynActive.push({slug: sel.getAttribute('data-slug'), val: sel.value}); });
-
-        filteredRows = allRows.filter(row => {
-            if (query && !row.textContent.toLowerCase().includes(query)) return false;
-            if (soloRevisar && soloRevisar.checked && !row.querySelector('.crea-por-revisar')) return false;
-
-            const dateCell = row.querySelector('.crea-cell-date');
-            if (dateCell && isLoggedIn) {
-                const tsMs = parseInt(dateCell.getAttribute('data-timestamp')) * 1000;
-                if(tsMs && !isNaN(tsMs)){
-                    if (mode === 'month') {
-                        if (selY) {
-                            const d = new Date(tsMs);
-                            if (d.getUTCFullYear().toString() !== selY) return false;
-                            if (selM && (d.getUTCMonth() + 1).toString().padStart(2, '0') !== selM) return false;
-                        }
-                    } else {
-                        if (selStart && tsMs < selStart) return false;
-                        if (selEnd && tsMs > selEnd) return false;
-                    }
-                }
-            }
-
-            if (selUser) {
-                const uCell = row.querySelector('.crea-cell-user');
-                if (uCell && uCell.getAttribute('data-val') !== selUser) return false;
-            }
-
-            for (let filter of dynActive) {
-                const td = row.querySelector(`td[data-slug="${filter.slug}"]`);
-                if (!td) return false;
-                const cellVal = td.getAttribute('data-val');
-                if (!cellVal.includes(filter.val)) return false;
-            }
-
-            return true;
-        });
-
-        currentPage = 1;
-        applySort();
+    // Lo que está elegido en la pantalla
+    function filtrosActuales() {
+        const f = { buscar: searchInput.value.trim(), orden, asc, por_pagina: Number(perPageSelect.value), filtros: {} };
+        if (dateSwitch && dateSwitch.checked) {
+            // Los días elegidos son los de la persona que consulta; el servidor compara en UTC
+            if (fltStartDate.value) f.desde = Math.floor(new Date(fltStartDate.value + 'T00:00:00').getTime() / 1000);
+            if (fltEndDate.value) f.hasta = Math.floor(new Date(fltEndDate.value + 'T23:59:59').getTime() / 1000) + 1;
+        } else if (fltYear && fltYear.value) {
+            f.anio = fltYear.value;
+            f.mes = fltMonth.value;
+        }
+        if (fltUser) f.capturista = fltUser.value;
+        if (soloRevisar) f.revisar = soloRevisar.checked;
+        fltDynamics.forEach(sel => { if (sel.value) f.filtros[sel.getAttribute('data-slug')] = sel.value; });
+        return f;
     }
 
-    let sortCol = -1;
-    let sortAsc = true;
+    async function pedir(accion, datos, signal) {
+        const envio = new URLSearchParams({ action: accion, base_id: baseId, modo: isEditorMode ? 'editor' : 'consulta', security: '<?php echo esc_js( wp_create_nonce( 'crea_consultar_' . $base_id ) ); ?>' });
+        Object.entries(datos).forEach(([clave, valor]) => envio.set(clave, valor));
+        const respuesta = await fetch('<?php echo esc_url_raw( admin_url( 'admin-ajax.php' ) ); ?>', { method: 'POST', body: envio, credentials: 'same-origin', signal });
+        let r = null;
+        try { r = await respuesta.json(); } catch (err) { if (err.name === 'AbortError') throw err; }
+        if (r && r.success) return r.data;
+        throw new Error(r && typeof r.data === 'string' ? r.data : 'No se pudo consultar. Recarga la página e inténtalo de nuevo.');
+    }
 
-    function applySort() {
-        if (sortCol >= 0) {
-            const targetTh = wrapper.querySelector(`th:nth-child(${sortCol + 1})`);
-            const type = targetTh ? targetTh.getAttribute('data-sort') : 'string';
-            
-            filteredRows.sort((a, b) => {
-                const cellA = a.children[sortCol].getAttribute('data-val') || a.children[sortCol].textContent;
-                const cellB = b.children[sortCol].getAttribute('data-val') || b.children[sortCol].textContent;
-                
-                if (type === 'number') {
-                    return sortAsc ? (parseFloat(cellA) - parseFloat(cellB)) : (parseFloat(cellB) - parseFloat(cellA));
-                } else {
-                    return sortAsc ? String(cellA).localeCompare(String(cellB)) : String(cellB).localeCompare(String(cellA));
-                }
-            });
+    async function consultar(pagina) {
+        if (enCurso) enCurso.abort();
+        const esta = enCurso = new AbortController();
+        mainTable.setAttribute('aria-busy', 'true');
+        try {
+            const r = await pedir('crea_consultar', { consulta: JSON.stringify({ ...filtrosActuales(), pagina }) }, esta.signal);
+            // La celda viene armada y escapada por el servidor, igual que en la carga inicial
+            tbody.innerHTML = r.filas || '<tr><td colspan="100%" class="crea-empty-state">No se encontraron resultados para tu búsqueda.</td></tr>';
+            Object.assign(estado, { total: r.total, pagina: r.pagina, paginas: r.paginas });
+            updateDatesAndTimes();
+            pintarEstado();
+        } catch (err) {
+            if (err.name === 'AbortError') return;
+            infoText.textContent = err.message;
+        } finally {
+            if (enCurso === esta) { enCurso = null; mainTable.removeAttribute('aria-busy'); }
         }
-        renderTable();
+    }
+
+    function applyFilters() {
+        clearTimeout(espera);
+        consultar(1);
     }
 
     ths.forEach((th) => {
         if(th.hasAttribute('data-always-visible')) return;
         th.addEventListener('click', () => {
-            const domIndex = th.cellIndex; 
-            if (sortCol === domIndex) sortAsc = !sortAsc;
-            else { sortCol = domIndex; sortAsc = true; }
+            const columna = th.getAttribute('data-col');
+            if (orden === columna) asc = !asc;
+            else { orden = columna; asc = true; }
             ths.forEach(h => {
                 const icon = h.querySelector('.sort-icon');
                 if(icon) icon.textContent = '↕';
             });
             const activeIcon = th.querySelector('.sort-icon');
-            if(activeIcon) activeIcon.textContent = sortAsc ? '↓' : '↑';
-            applySort();
+            if(activeIcon) activeIcon.textContent = asc ? '↓' : '↑';
+            consultar(1);
         });
     });
 
@@ -1006,41 +875,50 @@ document.addEventListener('DOMContentLoaded', function() {
     }
     
     btnExports.forEach(btn => {
-        btn.addEventListener('click', (e) => {
-            const format = e.currentTarget.getAttribute('data-format');
-            exportFilteredData(format);
+        btn.addEventListener('click', async () => {
+            const texto = btn.textContent;
+            btnExports.forEach(b => { b.disabled = true; });
+            try {
+                await exportFilteredData(btn.getAttribute('data-format'), avance => { btn.textContent = avance; });
+            } catch (err) {
+                infoText.textContent = err.message;
+            } finally {
+                btn.textContent = texto;
+                btnExports.forEach(b => { b.disabled = false; });
+            }
         });
     });
 
-    function exportFilteredData(format) {
-        if (filteredRows.length > 5000) {
-            document.getElementById(`crea-export-count-${baseId}`).textContent = filteredRows.length.toLocaleString();
+    // Todo se arma en el navegador: cada formato tiene su límite. CSV y JSON son los más ligeros
+    const MAXIMOS = { pdf: 5000, xlsx: 50000, csv: 200000, json: 200000 };
+
+    async function exportFilteredData(format, avance) {
+        const numero = n => n.toLocaleString('es-MX');
+        if (estado.total > MAXIMOS[format]) {
+            document.getElementById(`crea-export-count-${baseId}`).textContent = numero(estado.total);
+            document.getElementById(`crea-export-max-${baseId}`).textContent = `${numero(MAXIMOS[format])} registros`;
             limitModal.style.display = 'flex';
             return;
         }
 
-        const headersArr = [];
-        const validColIndices = [];
-        
-        ths.forEach((th, index) => {
-            if (th.hasAttribute('data-always-visible')) return; 
-            if (th.classList.contains('crea-hidden-col-export')) return; 
-            headersArr.push(th.textContent.replace('↕', '').trim());
-            validColIndices.push(index);
-        });
+        const columnas = ths.filter(th => !th.hasAttribute('data-always-visible') && !th.classList.contains('crea-hidden-col-export'));
+        const headersArr = columnas.map(th => th.textContent.replace(/[↕↓↑]/, '').trim());
+        const claves = columnas.map(th => th.getAttribute('data-col'));
+        const iFecha = claves.indexOf('created_at');
+        const fecha = new Intl.DateTimeFormat('es-MX', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false, timeZone: tzSelect.value });
 
+        // El servidor entrega los registros por partes, con los mismos filtros y orden de la tabla
+        const consulta = JSON.stringify(filtrosActuales());
         const dataArr = [];
-        filteredRows.forEach(row => {
-            const rowData = [];
-            validColIndices.forEach(idx => {
-                const cell = row.children[idx];
-                // Fecha y capturista: lo que se ve en pantalla, no el número interno con que se ordenan
-                const visible = cell.classList.contains('crea-cell-date') || cell.classList.contains('crea-cell-user');
-                const val = !visible && cell.hasAttribute('data-val') ? cell.getAttribute('data-val') : cell.textContent.trim();
-                rowData.push(val);
-            });
-            dataArr.push(rowData);
-        });
+        for (let parte = 0; ; parte++) {
+            avance(estado.total ? `${Math.min(99, Math.round(dataArr.length / estado.total * 100))} %` : '…');
+            const r = await pedir('crea_exportar', { consulta, columnas: JSON.stringify(claves), parte });
+            for (const fila of r.filas) {
+                if (iFecha >= 0) fila[iFecha] = fila[iFecha] ? `${fecha.format(new Date(fila[iFecha] * 1000))} ${tzSelect.value}` : 'N/A';
+                dataArr.push(fila);
+            }
+            if (!r.sigue) break;
+        }
 
         const dNow = new Date();
         const strDate = `${dNow.getFullYear()}${(dNow.getMonth()+1).toString().padStart(2,'0')}${dNow.getDate().toString().padStart(2,'0')}`;
@@ -1078,7 +956,7 @@ document.addEventListener('DOMContentLoaded', function() {
             doc.text(`Reporte de Datos: ${baseNameHuman}`, 40, 40);
             doc.setFontSize(10);
             doc.setTextColor(100);
-            doc.text(`Generado el: ${dNow.toLocaleString('es-MX')} | Total registros: ${filteredRows.length}`, 40, 55);
+            doc.text(`Generado el: ${dNow.toLocaleString('es-MX')} | Total registros: ${dataArr.length}`, 40, 55);
             
             doc.autoTable({
                 head: [headersArr], body: dataArr, startY: 70,
@@ -1089,46 +967,23 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     }
 
-    const tbody = wrapper.querySelector('tbody');
-    const infoText = wrapper.querySelector('.crea-table-info');
-    const paginationTop = wrapper.querySelector('#crea-pagination-top');
-    const paginationBottom = wrapper.querySelector('#crea-pagination-bottom');
-    const perPageSelect = wrapper.querySelector('.crea-per-page');
-    let currentPage = 1;
-    let rowsPerPage = 25;
-
-    function renderTable() {
-        tbody.innerHTML = '';
-        const total = filteredRows.length;
-        
-        if (total === 0) {
-            tbody.innerHTML = '<tr><td colspan="100%" class="crea-empty-state">No se encontraron resultados para tu búsqueda.</td></tr>';
-            infoText.textContent = 'Mostrando 0 registros';
-            paginationTop.innerHTML = ''; paginationBottom.innerHTML = '';
-            return;
-        }
-
-        let start = 0; let end = total;
-        if (rowsPerPage !== 'all') {
-            start = (currentPage - 1) * rowsPerPage;
-            end = start + rowsPerPage;
-            if (end > total) end = total;
-        }
-
-        const rowsToShow = filteredRows.slice(start, end);
-        rowsToShow.forEach(row => tbody.appendChild(row));
-
-        infoText.innerHTML = `Mostrando <strong>${start + 1}</strong> a <strong>${end}</strong> de <strong>${total}</strong> registros`;
-        renderPagination(total);
+    function pintarEstado() {
+        const { total, pagina } = estado;
+        const inicio = total ? (pagina - 1) * Number(perPageSelect.value) + 1 : 0;
+        const fin = Math.min(total, pagina * Number(perPageSelect.value));
+        const n = x => `<strong>${x.toLocaleString('es-MX')}</strong>`;
+        infoText.innerHTML = total ? `Mostrando ${n(inicio)} a ${n(fin)} de ${n(total)} registros` : 'Mostrando 0 registros';
+        [paginationTop, paginationBottom].forEach(zona => zona.replaceChildren(...(estado.paginas > 1 ? [createPaginationNav(estado.paginas)] : [])));
     }
 
     function createPaginationNav(totalPages) {
+        const currentPage = estado.pagina;
         const nav = document.createElement('div');
         nav.style.display = 'flex'; nav.style.gap = '5px';
 
         const prevBtn = document.createElement('button');
-        prevBtn.textContent = '«'; prevBtn.disabled = (currentPage === 1);
-        prevBtn.onclick = () => { currentPage--; renderTable(); };
+        prevBtn.type = 'button'; prevBtn.setAttribute('aria-label', 'Página anterior'); prevBtn.textContent = '«'; prevBtn.disabled = (currentPage === 1);
+        prevBtn.onclick = () => { consultar(currentPage - 1); };
         nav.appendChild(prevBtn);
 
         for (let i = 1; i <= totalPages; i++) {
@@ -1141,34 +996,23 @@ document.addEventListener('DOMContentLoaded', function() {
                 }
             }
             const pageBtn = document.createElement('button');
+            pageBtn.type = 'button';
             pageBtn.textContent = i;
-            if (i === currentPage) pageBtn.classList.add('active');
-            pageBtn.onclick = () => { currentPage = i; renderTable(); };
+            if (i === currentPage) { pageBtn.classList.add('active'); pageBtn.setAttribute('aria-current', 'page'); }
+            pageBtn.onclick = () => { consultar(i); };
             nav.appendChild(pageBtn);
         }
 
         const nextBtn = document.createElement('button');
-        nextBtn.textContent = '»'; nextBtn.disabled = (currentPage === totalPages);
-        nextBtn.onclick = () => { currentPage++; renderTable(); };
+        nextBtn.type = 'button'; nextBtn.setAttribute('aria-label', 'Página siguiente'); nextBtn.textContent = '»'; nextBtn.disabled = (currentPage === totalPages);
+        nextBtn.onclick = () => { consultar(currentPage + 1); };
         nav.appendChild(nextBtn);
 
         return nav;
     }
 
-    function renderPagination(total) {
-        paginationTop.innerHTML = ''; paginationBottom.innerHTML = '';
-        if (rowsPerPage === 'all' || total <= rowsPerPage) return;
-        const totalPages = Math.ceil(total / rowsPerPage);
-        paginationTop.appendChild(createPaginationNav(totalPages));
-        paginationBottom.appendChild(createPaginationNav(totalPages));
-    }
+    perPageSelect.addEventListener('change', () => consultar(1));
 
-    perPageSelect.addEventListener('change', function() {
-        const val = this.value;
-        rowsPerPage = val === 'all' ? 'all' : parseInt(val);
-        currentPage = 1; renderTable();
-    });
-
-    renderTable();
+    pintarEstado();
 });
 </script>
