@@ -3,6 +3,7 @@
 # --- WordPress & Plugin Specific ---
 # Ignorar los paquetes comprimidos del plugin
 *.zip
+builds/
 
 # Ignorar logs de error
 *.log

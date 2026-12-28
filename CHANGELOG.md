@@ -1,0 +1,198 @@
+# Changelog
+
+Los cambios notables de este proyecto se documentan en este archivo.
+
+El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el número de versión en el [Versionado Semántico](https://semver.org/lang/es/). Las versiones anteriores a la 0.26.0 se documentaron y renumeraron el 2026-12-28: la 0.25.0 se instalaba como 0.0.86. La equivalencia completa está al final.
+
+## [Sin publicar]
+
+### Añadido
+- Documentación completa en `docs/`, README nuevo y este historial.
+- `build.ps1`, que genera el ZIP instalable.
+
+## [0.26.0] - 2026-12-28
+
+> [!IMPORTANT]
+> Los shortcodes piden una cuenta con permiso: Colaborador para capturar y Editor para consultar y corregir.
+
+### Seguridad
+- Permiso por acción al mostrar cada módulo y al guardar, con nonce distinto para capturar y para corregir.
+- Los datos capturados se muestran siempre como texto; el HTML del editor se limpia también al mostrarse.
+- Solo se aceptan `iframe` de YouTube, Vimeo y del propio sitio.
+- Las acciones del panel comprueban el permiso de administrador.
+- Los CSV neutralizan el texto que una hoja de cálculo ejecutaría como fórmula.
+- La tabla ya no muestra el nombre de acceso de los capturistas ni los errores de la base de datos.
+
+### Añadido
+- Filtros `crea_capacidad_requerida` y `crea_dominios_incrustados`.
+
+### Corregido
+- Las comillas y los apóstrofos se guardaban con diagonales.
+- Corregir un registro inexistente se daba por bueno.
+
+## [0.25.0] - 2026-09-28
+
+### Añadido
+- Limpieza del HTML que conserva los estilos y cuadros de edición y detalle rediseñados.
+
+## [0.24.0] - 2026-05-08
+
+### Añadido
+- Ficha con el detalle de cada registro y vista del diseño HTML.
+
+## [0.23.2] - 2026-05-08
+
+### Cambiado
+- Formulario de captura, con la validación y los editores por bloques.
+
+## [0.23.1] - 2026-05-08
+
+### Corregido
+- Columna de acciones fija y desplazamiento del cuadro de edición.
+
+## [0.23.0] - 2026-05-06
+
+### Añadido
+- Formulario de captura rediseñado con editor HTML.
+
+## [0.22.0] - 2026-05-06
+
+### Añadido
+- Pantalla completa y exportación a CSV, JSON, XLSX y PDF.
+
+## [0.21.0] - 2026-04-30
+
+### Añadido
+- Filtros avanzados, elección de columnas, formato de hora y formato de salida de las relaciones.
+
+## [0.20.0] - 2026-04-30
+
+### Añadido
+- Corrección de registros desde la tabla.
+
+## [0.19.0] - 2026-04-29
+
+### Añadido
+- Colores de la tabla pública con vista previa.
+
+## [0.18.0] - 2026-04-29
+
+### Añadido
+- Tabla de consulta con búsqueda, orden, paginación y zona horaria.
+
+## [0.17.0] - 2026-04-27
+
+### Añadido
+- Guardado de registros con los códigos de sus opciones y números de alta precisión.
+
+## [0.16.0] - 2026-04-15
+
+### Añadido
+- Shortcodes por perfil y formulario de captura.
+
+## [0.15.0] - 2026-04-15
+
+### Añadido
+- Detalle de cada ajuste en la auditoría de variables.
+
+## [0.14.0] - 2026-04-15
+
+### Añadido
+- Orden de las variables arrastrando.
+
+## [0.13.0] - 2026-04-15
+
+### Añadido
+- Edición completa de las variables.
+
+## [0.12.0] - 2026-04-10
+
+### Añadido
+- Borrado de variables y su registro en la auditoría.
+
+## [0.11.0] - 2026-04-10
+
+### Añadido
+- Guardado de variables y creación de su columna en la tabla de la base.
+
+## [0.10.0] - 2026-04-08
+
+### Añadido
+- Diccionario de datos con los ajustes de cada tipo de variable.
+
+## [0.9.0] - 2026-04-08
+
+### Añadido
+- Filtros, paginación y exportación a CSV y JSON de la auditoría.
+
+## [0.8.0] - 2026-04-08
+
+### Añadido
+- Auditoría de bases eliminadas y de registros anteriores, y selectores con buscador.
+
+## [0.7.0] - 2026-04-08
+
+### Añadido
+- Fechas en UTC y zona horaria por usuario en la auditoría.
+
+## [0.6.0] - 2026-04-08
+
+### Añadido
+- Pestaña de auditoría con el valor anterior y el nuevo de cada cambio.
+
+## [0.5.0] - 2026-04-08
+
+### Añadido
+- Configuración por pestañas, colores del panel con vista previa y perfiles de los shortcodes.
+
+## [0.4.0] - 2026-04-06
+
+### Añadido
+- Registro de auditoría de las bases y ordenamiento de la tabla por columnas.
+
+## [0.3.0] - 2026-04-06
+
+### Añadido
+- Alta, edición y borrado de bases, pestañas del constructor y cuadro de shortcodes.
+
+## [0.2.0] - 2026-04-06
+
+### Añadido
+- Hoja de estilos y scripts propios del panel.
+
+## [0.1.0] - 2026-04-06
+
+### Añadido
+- Menú de administración y tablas maestras de bases y campos.
+
+## Equivalencia con la numeración original
+
+| Original | Actual |
+|---|---|
+| 0.0.86 | 0.25.0 |
+| 0.0.85 | 0.24.0 |
+| 0.0.84 | 0.23.2 |
+| 0.0.83 | 0.23.1 |
+| 0.0.82 | 0.23.0 |
+| 0.0.78 | 0.22.0 |
+| 0.0.76 | 0.21.0 |
+| 0.0.70 | 0.20.0 |
+| 0.0.69 | 0.19.0 |
+| 0.0.66 | 0.18.0 |
+| 0.0.61 | 0.17.0 |
+| 0.0.56 | 0.16.0 |
+| 0.0.55 | 0.15.0 |
+| 0.0.54 | 0.14.0 |
+| 0.0.51 | 0.13.0 |
+| 0.0.50 | 0.12.0 |
+| 0.0.46 | 0.11.0 |
+| 0.0.42 | 0.10.0 |
+| 0.0.40 | 0.9.0 |
+| 0.0.37 | 0.8.0 |
+| 0.0.36 | 0.7.0 |
+| 0.0.35 | 0.6.0 |
+| 0.0.31 | 0.5.0 |
+| 0.0.20 | 0.4.0 |
+| 0.0.17 | 0.3.0 |
+| 0.0.7 | 0.2.0 |
+| 0.0.5 | 0.1.0 |

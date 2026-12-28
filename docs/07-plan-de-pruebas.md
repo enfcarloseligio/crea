@@ -1,0 +1,49 @@
+# 🧪 Plan de pruebas
+
+> [!NOTE]
+> Casilla marcada = comprobado en la 0.26.0, con WordPress 7.2 y PHP 8.4 en un sitio de prueba.
+
+## 🧱 Constructor
+
+- [x] Se crea una base y aparece en «Mis Bases».
+- [x] Se crea una variable y su columna en la tabla.
+- [ ] Con registros guardados, el tipo y el identificador de la variable quedan bloqueados.
+- [ ] Arrastrar cambia el orden y se conserva al recargar.
+- [ ] Borrar una base o variable exige escribir `ELIMINAR`.
+- [ ] Cada cambio aparece en la auditoría con el valor anterior y el nuevo.
+
+## 📝 Captura y corrección
+
+- [x] Un Colaborador guarda un registro.
+- [x] Las comillas y los apóstrofos se guardan sin diagonales.
+- [x] El cuadro de edición abre con los datos del registro.
+- [x] Corregir un registro que no existe muestra un aviso.
+- [ ] Los códigos de las opciones coinciden con el catálogo.
+- [ ] El editor HTML conserva negritas, colores, listas y tablas.
+
+## 📊 Tabla
+
+- [ ] Búsqueda, orden, paginación, columnas y filtros.
+- [ ] Zona horaria y pantalla completa.
+- [ ] Descarga en CSV, Excel, JSON y PDF con los filtros aplicados.
+- [ ] Más de 5,000 registros muestran el aviso de límite.
+
+## 🔐 Seguridad
+
+- [x] Sin sesión o como Suscriptor, los tres shortcodes solo muestran un aviso.
+- [x] Un Colaborador captura, pero no consulta ni corrige.
+- [x] El nonce de captura no sirve para corregir.
+- [x] Código escrito en un campo de texto o en el editor HTML no se ejecuta al abrir el registro.
+- [x] Los `iframe` de dominios no autorizados se eliminan.
+- [x] Una celda que empieza con `=` se descarga como texto en el CSV.
+- [x] Un Suscriptor no puede usar las acciones del panel.
+
+## 📱 Pantallas
+
+- [ ] 375, 768 y 1440 px, y los bordes 767/768 y 1023/1024.
+
+## 📦 Antes de publicar
+
+- [ ] El número coincide en la cabecera, `CREA_VERSION`, el README y el CHANGELOG.
+- [ ] `build.ps1` genera el ZIP y se instala en un sitio de pruebas.
+- [ ] Commit con el número al final y etiqueta anotada.

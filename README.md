@@ -1,58 +1,117 @@
-# CREA - Constructor Relacional de Entornos Analíticos
+<div align="center">
 
-**CREA** es un potente *Custom Database Builder* para WordPress. Diseñado inicialmente para resolver necesidades complejas de gestión en salud digital y enfermería informática, CREA ha evolucionado para convertirse en un motor dinámico que permite a cualquier usuario diseñar, desplegar y gestionar bases de datos relacionales personalizadas directamente desde el panel de administración.
+# 🗃️ CREA
 
-### 🚀 ¿Qué hace esta herramienta?
-* **Constructor Dinámico:** Interfaz visual para definir tablas personalizadas y tipos de datos (texto, fechas, coordenadas geográficas, archivos).
-* **Generación de UI (Shortcodes):** Crea automáticamente formularios de captura de datos y tablas de visualización (DataTables) para el frontend.
-* **Estadística y GIS:** Preparado para análisis inferencial y exportación de recursos estáticos (CSV/GeoJSON) compatibles con Sistemas de Información Geográfica.
-* **Arquitectura Híbrida:** Combina el poder transaccional de SQL (MySQL/MariaDB) con la generación programada de archivos estáticos para un alto rendimiento en integraciones API.
+**Constructor Relacional de Entornos Analíticos: diseña tus bases de datos en WordPress, captura registros y consúltalos sin escribir SQL.**
 
----
+![Versión](https://img.shields.io/badge/versi%C3%B3n-0.26.0-0A66C2)
+![Estado](https://img.shields.io/badge/estado-en%20desarrollo-F59E0B)
+![Licencia](https://img.shields.io/badge/licencia-GPL--2.0--or--later-06B6D4)
+![PHP](https://img.shields.io/badge/PHP-7.4%2B-777BB4)
 
-### 📂 Estructura Interna del Proyecto
+[✨ Características](#-características) · [📥 Instalación](#-instalación) · [🚀 Primera base](#-primera-base) · [🔐 Permisos](#-quién-puede-hacer-qué) · [🔧 Desarrollo](#-desarrollo) · [📚 Documentación](#-documentación)
 
-El plugin sigue un estándar de desarrollo modular (Boilerplate Pattern) separando estrictamente la lógica de administración, el frontend y el motor de base de datos.
+</div>
 
-```text
-crea/
-├── crea.php                      # Punto de entrada y Bootstrap del plugin
-├── uninstall.php                 # Limpieza al eliminar el plugin (DROP TABLES generadas)
-├── admin/                        # GESTIÓN: Lógica y vistas del WP-Admin
-│   ├── class-crea-admin.php      # Clase maestra del área administrativa
-│   ├── assets/                   
-│   │   ├── css/
-│   │   ├── js/
-│   │   └── img/
-│   ├── partials/                 # Vistas HTML fragmentadas
-│   │   ├── crea-dashboard.php    # Panel principal (Estadísticas globales)
-│   │   ├── crea-builder.php      # Interfaz visual para crear tablas y campos
-│   │   ├── crea-settings.php     # Contenedor de configuración general
-│   │   └── settings-tabs/        
-│   │       ├── tab-general.php
-│   │       ├── tab-apariencia.php
-│   │       └── tab-permisos.php  # Control de roles y accesos
-│   └── tables/                   
-│       └── class-crea-list.php   # WP_List_Table para mostrar las bases creadas
-├── api/                          
-│   └── class-crea-api.php        # Generación de CSV/JSON y endpoints REST
-├── includes/                     # CORE: Lógica compartida e infraestructura
-│   ├── class-crea.php            # Orquestador central (Carga de hooks)
-│   ├── class-crea-loader.php     # Gestor de acciones y filtros
-│   ├── class-crea-i18n.php       # Soporte de idiomas
-│   ├── class-crea-db.php         # Manejo de la conexión y dbDelta principal
-│   ├── class-crea-schema.php     # Motor SQL dinámico (CREATE TABLE al vuelo)
-│   └── shortcodes/               
-│       ├── class-crea-shortcodes.php
-│       └── views/                # Vistas dinámicas para el frontend
-│           ├── view-form.php     # Renderiza el formulario de captura
-│           └── view-table.php    # Renderiza la visualización de datos
-├── public/                       # FRONTEND: Lo que ve el usuario final
-│   ├── class-crea-public.php     # Procesamiento de envíos de formularios
-│   ├── assets/                   
-│   │   ├── css/
-│   │   ├── js/
-│   │   └── img/
-│   └── partials/                 
-│       └── crea-public-display.php
-└── uploads/                      # Almacenamiento local para archivos subidos
+> [!IMPORTANT]
+> CREA está **en desarrollo** (`0.x`). Todavía no se recomienda para datos personales o de salud: antes, revisa los [riesgos conocidos](docs/06-seguridad.md#️-riesgos-conocidos).
+
+## 🎯 ¿Qué es?
+
+Un plugin de WordPress que nació para la salud digital y la enfermería informática. Defines una **base** y sus **variables** desde el panel; CREA construye la tabla en la base de datos y te da shortcodes para capturar, consultar y corregir los registros.
+
+```mermaid
+flowchart LR
+  A["Administrador<br/>define la base"] --> D[("Tabla propia<br/>en WordPress")]
+  C["Capturista<br/>llena el formulario"] --> D
+  D --> T["Analista<br/>consulta y descarga"]
+  E["Editor<br/>corrige registros"] --> D
+```
+
+## ✨ Características
+
+- 🔹 **11 tipos de variable:** texto corto, texto largo, editor HTML, número discreto y continuo, fecha, hora, menú, opción única, casillas y relación con otra base.
+- 🔹 **Códigos para el análisis:** las opciones se guardan con su texto y, si quieres, con un código numérico automático o asignado por ti.
+- 🔹 **Tabla de consulta:** búsqueda, orden, paginación, elección de columnas, filtros, zona horaria y pantalla completa.
+- 🔹 **Descargas** en CSV, Excel, JSON y PDF, con los filtros aplicados.
+- 🔹 **Auditoría de la estructura:** quién creó, editó o borró cada base y variable, con el valor anterior y el nuevo.
+- 🔹 **Colores** del panel y de la tabla pública con vista previa.
+
+## 📥 Instalación
+
+**Paso 1 — Genera el paquete** (ver [Desarrollo](#-desarrollo)). Queda en `builds/crea-0.26.0.zip`.
+
+**Paso 2 — Súbelo** en **Plugins → Añadir nuevo → Subir plugin** y actívalo.
+
+**Paso 3 — Comprueba** que aparezca **CREA Builder** en el menú lateral.
+
+Para actualizar, sube el ZIP nuevo y elige **Reemplazar el actual**. Detalle en [Instalación](docs/10-instalacion.md).
+
+## 🚀 Primera base
+
+**Paso 1 — Crea la base** en **CREA Builder → Mis Bases**.
+
+**Paso 2 — Agrega sus variables** en la pestaña **Variables (Columnas)**.
+
+**Paso 3 — Copia sus shortcodes** y pega cada uno en una página distinta:
+
+| Shortcode | Para qué |
+|---|---|
+| `[crea_table_ar_ID]` | Capturar registros |
+| `[crea_table_vr_ID]` | Consultar y descargar |
+| `[crea_table_er_ID]` | Consultar y corregir |
+
+## 🔐 Quién puede hacer qué
+
+| Acción | Desde el rol |
+|---|---|
+| Diseñar bases y variables, ver la auditoría | Administrador |
+| Consultar y corregir registros | Editor |
+| Capturar registros | Colaborador |
+
+Sin una cuenta autorizada, el shortcode solo muestra un aviso. Se puede cambiar con un filtro: [Shortcodes y permisos](docs/11-shortcodes-y-permisos.md).
+
+## 🔧 Desarrollo
+
+> [!IMPORTANT]
+> El plugin vive en la carpeta anidada `crea/`, dentro del repositorio del mismo nombre.
+
+**Paso 1 — Clona el repositorio:**
+
+```powershell
+git clone https://github.com/enfcarloseligio/crea.git
+```
+
+**Paso 2 — Entra a la carpeta:**
+
+```powershell
+cd crea
+```
+
+**Paso 3 — Genera el paquete instalable:**
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\build.ps1
+```
+
+Al terminar muestra la ruta del ZIP y cuántos archivos contiene.
+
+## 🧭 Hoja de ruta
+
+| Versión | Tema | Estado |
+|---|---|---|
+| 0.1 a 0.26 | Constructor, captura, consulta y permisos | ✅ |
+| 0.27 en adelante | Validación en el servidor, historial y pantalla de permisos | 🔜 |
+| 1.0 | Primera versión para uso real | 🔜 |
+
+El plan completo está en [Tareas](docs/08-tareas.md) y los cambios de cada versión en el [CHANGELOG](CHANGELOG.md).
+
+## 📚 Documentación
+
+Empieza por el [índice de la documentación](docs/00-leeme.md).
+
+## 👤 Autor
+
+**Juan Carlos De La Cruz Eligio** · [@enfcarloseligio](https://github.com/enfcarloseligio)
+
+Licencia [GPL-2.0-or-later](LICENSE).

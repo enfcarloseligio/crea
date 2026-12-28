@@ -1,0 +1,21 @@
+# 🧠 Memoria — estado actual
+
+**📅 Última actualización:** 2026-12-28
+
+## 📍 Estado
+
+- **Versión:** 0.26.0, en desarrollo.
+- **Funciona:** constructor de bases y variables, auditoría de estructura, captura, consulta, corrección, descargas y colores.
+- **La 0.26.0** agregó permisos, limpieza de HTML y escapado de datos. Las pruebas están en el [plan](07-plan-de-pruebas.md).
+- La historia de Git se reorganizó por versión ([ADR-007](05-decisiones.md)) y se escribió esta documentación.
+
+## ⚠️ Problemas conocidos
+
+- La validación de los datos solo ocurre en el navegador.
+- Solo funciona una tabla por página: varios controles repiten su identificador.
+- El shortcode `crea_table_a_ID` muestra un aviso de módulo pendiente.
+- La tabla de consulta es lenta con muchos registros.
+
+## ➡️ Siguiente paso
+
+**T-000:** probar la 0.26.0 en un sitio completo y, si todo va bien, empezar la etapa 1. El plan está en [Tareas](08-tareas.md).
