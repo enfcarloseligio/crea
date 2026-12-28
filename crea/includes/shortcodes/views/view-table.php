@@ -381,6 +381,8 @@ foreach ( $fields as $f ) {
                     <button type="button" class="crea-btn-export" data-format="json" title="Descargar datos en formato JSON">JSON</button>
                 </div>
 
+                <div id="crea-pagination-top" class="crea-pagination-controls"></div>
+
             </div>
             
             <div class="crea-search-box">
@@ -627,6 +629,7 @@ document.addEventListener('DOMContentLoaded', function() {
     const colDropdown = document.getElementById(`crea-col-dropdown-${baseId}`);
     const mainTable = document.getElementById(`crea-main-table-${baseId}`);
     const dynamicStyles = document.getElementById(`crea-dynamic-styles-${baseId}`);
+    if (!mainTable) return; // Base sin registros: no hay tabla que preparar
     const ths = Array.from(mainTable.querySelectorAll('thead th'));
     
     if (btnToggleCols) {
@@ -708,7 +711,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     } else {
                         const d = new Date(ts * 1000);
                         const str = new Intl.DateTimeFormat('es-MX', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false, timeZone: selectedTz }).format(d);
-                        dateCell.innerHTML = str + ` <span style="font-size:10px; opacity:0.5; margin-left:4px;">${selectedTz}</span>`;
+                        dateCell.innerHTML = str + ` <span style="font-size:10px; opacity:0.5; margin-left:4px;">${escaparHTML(selectedTz)}</span>`;
                     }
                 }
 
@@ -720,7 +723,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     const format = tc.getAttribute('data-format');
                     const timeSysStr = formatTimeField(rawTime, sysTz, format);
                     const timeUserStr = formatTimeField(rawTime, selectedTz, format);
-                    tc.innerHTML = `<div class="crea-time-sys" title="Hora del Sistema">${timeSysStr} <span style="font-size:10px; opacity:0.5; font-weight:normal;">${sysTz}</span></div><div class="crea-time-user" title="Tu Hora Local">Tu Hora: ${timeUserStr} <span style="font-size:10px;">${selectedTz}</span></div>`;
+                    tc.innerHTML = `<div class="crea-time-sys" title="Hora del Sistema">${timeSysStr} <span style="font-size:10px; opacity:0.5; font-weight:normal;">${escaparHTML(sysTz)}</span></div><div class="crea-time-user" title="Tu Hora Local">Tu Hora: ${timeUserStr} <span style="font-size:10px;">${escaparHTML(selectedTz)}</span></div>`;
                 });
             } catch(e) {}
         });
@@ -968,7 +971,7 @@ document.addEventListener('DOMContentLoaded', function() {
         const fileName = `Exportacion_${baseName}_${strDate}`;
 
         if (format === 'csv') {
-            let csvContent = headersArr.join(',') + '\n';
+            let csvContent = headersArr.map(h => `"${neutralizarFormula(h).replace(/"/g, '""')}"`).join(',') + '\n';
             dataArr.forEach(r => { csvContent += r.map(v => `"${neutralizarFormula(v).replace(/"/g, '""')}"`).join(',') + '\n'; });
             const blob = new Blob(["\ufeff", csvContent], { type: 'text/csv;charset=utf-8;' });
             const link = document.createElement("a");

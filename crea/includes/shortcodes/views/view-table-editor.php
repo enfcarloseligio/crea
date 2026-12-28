@@ -170,7 +170,9 @@ include plugin_dir_path( __FILE__ ) . 'view-table.php';
                                 break;
                             case 'select':
                             case 'relation':
-                                $options = isset($config['options']) ? explode("\n", $config['options']) : [];
+                                $options = $field['field_type'] === 'relation'
+                                    ? $this->opciones_relacion( $config, $base_id )
+                                    : ( isset($config['options']) ? explode("\n", $config['options']) : [] );
                                 echo '<select name="'.$name_attr.'" id="edit_'.esc_attr($field['field_slug']).'" '.$is_req.'>';
                                 echo '<option value="">-- Seleccionar --</option>';
                                 foreach($options as$opt) {
@@ -241,7 +243,12 @@ document.addEventListener('DOMContentLoaded', function() {
                 const arrValues = value ? String(value).split(',').map(s => s.trim()) : [];
                 inputs.forEach(inp => { inp.checked = arrValues.includes(inp.value); });
             } else {
-                inputs[0].value = value;
+                // Un valor que ya no está en el catálogo se conserva como opción para no perderlo al guardar
+                const texto = value === null || value === undefined ? '' : String(value);
+                if (inputs[0].tagName === 'SELECT' && texto !== '' && !Array.from(inputs[0].options).some(o => o.value === texto)) {
+                    inputs[0].add(new Option(texto, texto));
+                }
+                inputs[0].value = texto;
             }
         }
         

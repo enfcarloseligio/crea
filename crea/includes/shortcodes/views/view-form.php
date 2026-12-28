@@ -207,23 +207,8 @@ $front_colors = wp_parse_args( get_option( 'crea_front_colors', [] ), $default_f
                                     echo '<option value="'.esc_attr($opt).'" '.$sel.'>'.esc_html($opt).'</option>';
                                 }
                             } else {
-                                if (isset($config['rel_base']) && isset($config['rel_field'])) {
-                                    $rel_table = $wpdb->prefix . "crea_data_" . $config['rel_base'];
-                                    if ($wpdb->get_var("SHOW TABLES LIKE '$rel_table'") === $rel_table) {
-                                        $cond_sql = "";
-                                        if (!empty($config['rel_cond_field']) && !empty($config['rel_cond_value'])) {
-                                            $cond_sql = $wpdb->prepare(" WHERE " . sanitize_key($config['rel_cond_field']) . " = %s", $config['rel_cond_value']);
-                                        }
-                                        $rel_col = sanitize_key($config['rel_field']);
-                                        $col_exists = $wpdb->get_results("SHOW COLUMNS FROM $rel_table LIKE '$rel_col'");
-                                        if (!empty($col_exists)) {
-                                            $rel_data = $wpdb->get_col("SELECT DISTINCT $rel_col FROM $rel_table" . $cond_sql . " ORDER BY $rel_col ASC");
-                                            foreach($rel_data as $rd) {
-                                                if($rd === null || $rd === '') continue;
-                                                echo '<option value="'.esc_attr($rd).'">'.esc_html($rd).'</option>';
-                                            }
-                                        }
-                                    }
+                                foreach ( $this->opciones_relacion( $config, $base_id ) as $opt ) {
+                                    echo '<option value="'.esc_attr($opt).'">'.esc_html($opt).'</option>';
                                 }
                             }
                             echo '</select>';

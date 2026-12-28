@@ -226,6 +226,7 @@ $human_types = [
                             </div>
 
                             <div id="conf_relation" style="display: none;">
+                                <p class="description">Quien capture en esta base verá todos los valores de la variable elegida, aunque no tenga permiso para consultar la base maestra.</p>
                                 <label style="font-weight: 600; font-size: 13px;">1. Base Maestra:</label>
                                 <select name="rel_base_slug" id="rel_base_slug" style="width: 100%; margin-top: 4px;">
                                     <option value="">-- Elige una base --</option>
@@ -314,7 +315,7 @@ $human_types = [
                         foreach ($variables as $v) : 
                             $id_format = str_pad($v['field_order'], 2, "0", STR_PAD_LEFT);
                             $tipo_legible = isset($human_types[$v['field_type']]) ? $human_types[$v['field_type']] : $v['field_type'];
-                            $safe_config = esc_attr(wp_json_encode($v)); 
+                            $safe_config = htmlspecialchars( wp_json_encode( $v ), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8', true );
                             
                             $text_opacity = $v['is_system'] ? 'opacity: 0.65; font-style: italic;' : '';
                             $lock_icon = $v['is_system'] ? '<span class="dashicons dashicons-lock" style="font-size:14px; margin-right:5px;" title="Variable Interna de Sistema"></span>' : '';
@@ -529,6 +530,7 @@ $human_types = [
                         </div>
 
                         <div id="edit_conf_relation" style="display: none;">
+                            <p class="description">Quien capture en esta base verá todos los valores de la variable elegida, aunque no tenga permiso para consultar la base maestra.</p>
                             <label style="font-weight: 600; font-size: 13px;">1. Base Maestra:</label>
                             <select name="edit_rel_base_slug" id="edit_rel_base_slug" style="width: 100%; margin-top: 4px;">
                                 <option value="">-- Elige una base --</option>
@@ -751,16 +753,12 @@ document.addEventListener('DOMContentLoaded', function() {
 
         if (val === 'text_short') { 
             document.getElementById('edit_conf_text').style.display = 'block'; 
-            document.getElementById('edit_desc_text_short').style.display = 'block';
-            document.getElementById('edit_desc_text_long').style.display = 'none';
             editTextMaxInput.setAttribute('min', '1');
             editTextMaxInput.setAttribute('max', '255');
             if(!editTextMaxInput.value) editTextMaxInput.value = '255';
         } 
         else if (val === 'text_long') { 
             document.getElementById('edit_conf_text').style.display = 'block'; 
-            document.getElementById('edit_desc_text_short').style.display = 'none';
-            document.getElementById('edit_desc_text_long').style.display = 'block';
             editTextMaxInput.setAttribute('min', '500');
             editTextMaxInput.setAttribute('max', '5000');
             if(!editTextMaxInput.value) editTextMaxInput.value = '1000';
@@ -881,11 +879,12 @@ document.addEventListener('DOMContentLoaded', function() {
             var data = JSON.parse(this.dataset.config);
             var parsedConfig = JSON.parse(data.config);
             
-            var html = `<p><strong>Nombre:</strong> ${data.field_name}</p>`;
-            html += `<p><strong>Slug SQL:</strong> <code>${data.field_slug}</code></p>`;
-            html += `<p><strong>Tipo:</strong> ${data.field_type}</p>`;
+            var seguro = valor => String(valor).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+            var html = `<p><strong>Nombre:</strong> ${seguro(data.field_name)}</p>`;
+            html += `<p><strong>Slug SQL:</strong> <code>${seguro(data.field_slug)}</code></p>`;
+            html += `<p><strong>Tipo:</strong> ${seguro(data.field_type)}</p>`;
             html += `<p><strong>Requerido:</strong> ${data.is_required === '1' ? 'Sí' : 'No'}</p>`;
-            html += `<hr><p><strong>Configuración Interna (JSON):</strong></p><pre style="background:#fff; padding:10px; border:1px solid #ccc; max-height:200px; overflow:auto;">${JSON.stringify(parsedConfig, null, 2)}</pre>`;
+            html += `<hr><p><strong>Configuración Interna (JSON):</strong></p><pre style="background:#fff; padding:10px; border:1px solid #ccc; max-height:200px; overflow:auto;">${seguro(JSON.stringify(parsedConfig, null, 2))}</pre>`;
             
             document.getElementById('view-var-content').innerHTML = html;
             document.getElementById('crea-view-var-modal').style.display = 'block';

@@ -190,7 +190,7 @@ class CREA_Shortcodes {
     }
 
     /**
-     * Indica si la dirección de un iframe pertenece a un servicio autorizado o al propio sitio.
+     * Indica si la dirección de un iframe pertenece a un servicio autorizado.
      *
      * El filtro 'crea_dominios_incrustados' permite agregar dominios. Se comparan completos: un
      * subdominio debe indicarse por separado.
@@ -205,7 +205,6 @@ class CREA_Shortcodes {
 
         $dominios = (array) apply_filters( 'crea_dominios_incrustados', array(
             'www.youtube.com', 'youtube.com', 'www.youtube-nocookie.com', 'player.vimeo.com',
-            (string) wp_parse_url( home_url(), PHP_URL_HOST ),
         ) );
         return in_array( strtolower( $partes['host'] ), array_map( 'strtolower', array_filter( $dominios ) ), true );
     }
@@ -217,7 +216,8 @@ class CREA_Shortcodes {
     public function permitir_colores_css( $permitido, $declaracion ) {
         if ( $permitido ) return true;
         $sin_colores = preg_replace( '/\b(?:rgba?|hsla?)\([\d\s.,%\/]+\)/i', '', $declaracion );
-        return $sin_colores !== $declaracion && ! preg_match( '%[\\\(&=}]|/\*%', $sin_colores );
+        if ( ! is_string( $sin_colores ) || $sin_colores === $declaracion ) return false;
+        return preg_match( '%[\\\(&=}]|/\*%', $sin_colores ) === 0;
     }
 
     /**
@@ -231,6 +231,20 @@ class CREA_Shortcodes {
      * Sanitiza código HTML preservando atributos de diseño, colores inline y elementos de video.
      */
     private function sanitize_rich_html( $html ) {
+        $limpio = $this->limpiar_html( (string) $html );
+        if ( is_string( $limpio ) ) return $limpio;
+
+        // Una expresión regular agotó su límite: se conserva el texto, sin formato, en lugar de perderlo
+        error_log( '[CREA] No se pudo limpiar un campo HTML: ' . preg_last_error_msg() );
+        return esc_html( wp_strip_all_tags( (string) $html ) );
+    }
+
+    /**
+     * Pasos de la limpieza de HTML.
+     *
+     * @return string|null Null si una expresión regular falló.
+     */
+    private function limpiar_html( $html ) {
         // ☀️ Eliminación de etiquetas peligrosas antes del procesamiento
         $html = preg_replace( '/<script\b[^>]*>(.*?)<\/script>/is', '', $html );
         $html = preg_replace( '/on[a-z]+\s*=\s*(["\']).*?\1/is', '', $html );
@@ -246,12 +260,12 @@ class CREA_Shortcodes {
             return 'style="' . esc_attr( $safe_style ) . '"';
         }, $html );
 
+        if ( ! is_string( $html ) ) return null;
+
         $allowed = wp_kses_allowed_html( 'post' );
 
         $common_attributes = array(
             'style' => true,
-            'class' => true,
-            'id'    => true,
             'title' => true,
         );
 
@@ -273,13 +287,10 @@ class CREA_Shortcodes {
             'width'           => true,
             'height'          => true,
             'frameborder'     => true,
-            'allow'           => true,
             'allowfullscreen' => true,
             'loading'         => true,
             'title'           => true,
             'style'           => true,
-            'class'           => true,
-            'id'              => true,
         );
 
         $allowed['video'] = array(
@@ -292,13 +303,17 @@ class CREA_Shortcodes {
             'loop'     => true,
             'poster'   => true,
             'style'    => true,
-            'class'    => true,
         );
 
         $allowed['source'] = array(
             'src'  => true,
             'type' => true,
         );
+
+        // Sin clases ni identificadores: con ellos se podría imitar un cuadro del plugin o del sitio
+        foreach ( $allowed as $tag => $atributos ) {
+            if ( is_array( $atributos ) ) unset( $allowed[$tag]['class'], $allowed[$tag]['id'] );
+        }
 
         // Los colores funcionales se conservan solo durante esta sanitización
         add_filter( 'safecss_filter_attr_allow_css', array( $this, 'permitir_colores_css' ), 10, 2 );
@@ -309,11 +324,57 @@ class CREA_Shortcodes {
 
         // Se retiran los iframes de dominios no autorizados y los que no indican dirección
         $clean_html = preg_replace_callback( '/<iframe\b[^>]*>(?:.*?<\/iframe\s*>)?/is', function( $m ) {
-            if ( ! preg_match( '/\ssrc\s*=\s*(["\'])(.*?)\1/is', $m[0], $src ) ) return '';
-            return $this->es_incrustacion_permitida( $src[2] ) ? $m[0] : '';
+            $etiqueta = new WP_HTML_Tag_Processor( $m[0] );
+            if ( ! $etiqueta->next_tag( 'iframe' ) ) return '';
+            $src = $etiqueta->get_attribute( 'src' );
+            if ( ! is_string( $src ) || ! $this->es_incrustacion_permitida( $src ) ) return '';
+
+            // El video se reproduce, pero no puede navegar la página ni abrir formularios
+            $etiqueta->set_attribute( 'sandbox', 'allow-scripts allow-same-origin allow-presentation allow-popups' );
+            $etiqueta->set_attribute( 'allow', 'fullscreen; encrypted-media; picture-in-picture' );
+            return $etiqueta->get_updated_html();
         }, $clean_html );
 
         return $clean_html;
+    }
+
+    /**
+     * Opciones de una variable de relación: los valores distintos de una variable de la base maestra.
+     *
+     * Las ve quien capture en la base, aunque no pueda consultar la maestra. El filtro
+     * 'crea_opciones_relacion' permite reducirlas o vaciarlas.
+     *
+     * @param array $config  Ajustes de la variable.
+     * @param int   $base_id Base en la que se captura.
+     * @return string[]
+     */
+    private function opciones_relacion( $config, $base_id ) {
+        global $wpdb;
+        $maestra = isset( $config['rel_base'] ) ? (string) $config['rel_base'] : '';
+        $columna = isset( $config['rel_field'] ) ? sanitize_key( $config['rel_field'] ) : '';
+        $campo   = isset( $config['rel_cond_field'] ) ? sanitize_key( $config['rel_cond_field'] ) : '';
+        $valor   = isset( $config['rel_cond_value'] ) ? (string) $config['rel_cond_value'] : '';
+        if ( $maestra === '' || $columna === '' ) return array();
+
+        // Solo se consultan bases y variables registradas: sus nombres forman parte del SQL
+        $maestra_id = (int) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$wpdb->prefix}crea_forms WHERE form_slug = %s", $maestra ) );
+        if ( ! $maestra_id ) return array();
+        $variables = $wpdb->get_col( $wpdb->prepare( "SELECT field_slug FROM {$wpdb->prefix}crea_fields WHERE form_id = %d", $maestra_id ) );
+        $variables[] = 'id';
+        $con_condicion = $campo !== '' && $valor !== '';
+        foreach ( $con_condicion ? array( $columna, $campo ) : array( $columna ) as $nombre ) {
+            if ( ! in_array( $nombre, $variables, true ) || ! preg_match( '/^[a-z0-9_]+$/', $nombre ) ) return array();
+        }
+        if ( ! preg_match( '/^[a-z0-9_]+$/', $maestra ) ) return array();
+
+        $tabla = $wpdb->prefix . 'crea_data_' . $maestra;
+        $sql   = "SELECT DISTINCT `$columna` FROM `$tabla`";
+        if ( $con_condicion ) $sql .= $wpdb->prepare( " WHERE `$campo` = %s", $valor );
+        $opciones = array_filter( (array) $wpdb->get_col( $sql . " ORDER BY `$columna` ASC" ), function( $opcion ) {
+            return $opcion !== null && $opcion !== '';
+        } );
+
+        return array_map( 'strval', (array) apply_filters( 'crea_opciones_relacion', array_values( $opciones ), $config, (int) $base_id ) );
     }
 
     /**

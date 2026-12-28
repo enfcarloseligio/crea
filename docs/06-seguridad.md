@@ -15,6 +15,8 @@ Nadie ve ni modifica registros sin una cuenta con permiso, y lo que alguien capt
 | HTML con etiquetas, estilos y dominios permitidos | `sanitize_rich_html()` |
 | Datos escapados en atributos y en los cuadros | `view-table.php` |
 | Fórmulas neutralizadas en los CSV | Tabla y auditoría |
+| Videos aislados (`sandbox`) y sin clases ni identificadores en el HTML | `limpiar_html()` |
+| Borrado de bases y variables a partir de los datos guardados | `class-crea-admin.php` |
 | Páginas con registros fuera de la caché | `DONOTCACHEPAGE` |
 | Errores de la base de datos solo en el registro del servidor | `process_form_submission()` |
 
@@ -27,7 +29,9 @@ Nadie ve ni modifica registros sin una cuenta con permiso, y lo que alguien capt
 | 3 | Los permisos son iguales para todas las bases, salvo que se use el filtro | [T-003](08-tareas.md) |
 | 4 | Las librerías externas se cargan de un CDN sin verificar su integridad, y SheetJS sin fijar versión | [T-004](08-tareas.md) |
 | 5 | Desinstalar no borra las tablas: hay que quitarlas a mano | [T-005](08-tareas.md) |
-| 6 | La página entrega todos los registros de la base a quien puede consultarla | [T-006](08-tareas.md) |
+| 6 | La página entrega todos los registros de la base, con sus columnas internas, a quien puede consultarla | [T-006](08-tareas.md) |
+| 7 | Quien captura ve los valores de la variable que usa una relación, aunque no pueda consultar la base maestra | El panel lo avisa; el filtro `crea_opciones_relacion` permite limitarlo |
+| 8 | Un cambio de estructura que falla en la base de datos puede reportarse como hecho | [T-013](08-tareas.md) |
 
 > [!WARNING]
 > Mientras sigan abiertos los riesgos 1 a 3, no uses CREA para datos personales sensibles, como los de salud.

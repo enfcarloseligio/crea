@@ -56,6 +56,34 @@ class CREA_Admin {
         return ( $valor !== '' && strpos( "=+-@\t\r", $valor[0] ) !== false && ! is_numeric( $valor ) ) ? "'" . $valor : $valor;
     }
 
+    /**
+     * Revisa el identificador de una variable: formato, nombres reservados y repetidos en la base.
+     *
+     * @param string     $slug    Identificador ya limpio.
+     * @param int        $base_id Base a la que pertenece.
+     * @param array|null $actual  Variable que se edita, para no compararla consigo misma.
+     * @return string Mensaje de error, o cadena vacía si es válido.
+     */
+    private function error_identificador( $slug, $base_id, $actual = null ) {
+        if ( ! preg_match( '/^[a-z0-9_]{1,60}$/', $slug ) ) {
+            return 'El identificador solo admite letras sin acento, números y guion bajo, con 60 caracteres como máximo.';
+        }
+        if ( in_array( $slug, array( 'id', 'created_at', 'created_by', 'updated_at', 'updated_by' ), true ) ) {
+            return 'El identificador «' . $slug . '» está reservado por el sistema. Elige otro.';
+        }
+
+        global $wpdb;
+        $repetidos = $wpdb->get_results( $wpdb->prepare(
+            "SELECT id, parent_slug FROM {$wpdb->prefix}crea_fields WHERE form_id = %d AND field_slug IN ( %s, %s )",
+            $base_id, $slug, 'id_' . $slug
+        ), ARRAY_A );
+        foreach ( (array) $repetidos as $fila ) {
+            $es_la_misma = $actual && ( (int) $fila['id'] === (int) $actual['id'] || $fila['parent_slug'] === $actual['field_slug'] );
+            if ( ! $es_la_misma ) return 'Ya existe una variable con el identificador «' . $slug . '» o con el de su código en esta base.';
+        }
+        return '';
+    }
+
     public function process_form_actions() {
         // admin_init también se ejecuta en admin-ajax.php y admin-post.php, para cualquier usuario
         if ( ! current_user_can( 'manage_options' ) ) return;
@@ -117,6 +145,7 @@ class CREA_Admin {
         ];
 
         if ( isset($_GET['crea_export']) && isset($_GET['base_slug']) && current_user_can('manage_options') ) {
+            check_admin_referer( 'crea_auditoria', 'crea_auditoria_nonce' );
             $selected_slug = sanitize_text_field($_GET['base_slug']);
             if (!empty($selected_slug)) {
                 $filter_user   = isset( $_GET['filter_user'] ) ? intval( $_GET['filter_user'] ) : 0;
@@ -143,15 +172,15 @@ class CREA_Admin {
 
                 $logs = $wpdb->get_results("SELECT * FROM $table_audit $query_where ORDER BY created_at DESC", ARRAY_A);
                 $export_type = $_GET['crea_export'];
-                $filename = "auditoria_{$selected_slug}_" . date('Ymd_His');
+                $filename = sanitize_file_name( "auditoria_{$selected_slug}_" . gmdate('Ymd_His') );
 
                 if ($export_type === 'csv') {
                     header('Content-Type: text/csv; charset=utf-8');
-                    header('Content-Disposition: attachment; filename=' . $filename . '.csv');
+                    header('Content-Disposition: attachment; filename="' . $filename . '.csv"');
                     $output = fopen('php://output', 'w');
                     fprintf($output, chr(0xEF).chr(0xBB).chr(0xBF));
                     
-                    fputcsv($output, array('Fecha (UTC)', 'ID Usuario', 'Username', 'Nombre Real', 'Accion', 'Slug Base', 'Nombre Base', 'Valores Anteriores', 'Nuevos Valores'));
+                    fputcsv($output, array('Fecha (UTC)', 'ID Usuario', 'Username', 'Nombre Real', 'Accion', 'Slug Base', 'Nombre Base', 'Valores Anteriores', 'Nuevos Valores'), ',', '"', '\\');
                     
                     foreach ($logs as $log) {
                         $payload = json_decode($log['changes_json'], true);
@@ -183,13 +212,13 @@ class CREA_Admin {
                         if ($action_label === 'edit_col') $action_label = 'Edición de Variable';
                         if ($action_label === 'delete_col') $action_label = 'Eliminación de Variable';
 
-                        fputcsv($output, array_map( array( $this, 'neutralizar_formula' ), array($log['created_at'], $log['user_id'], $username, $name, $action_label, $base_slug, $base_name, $old_final, $new_final) ));
+                        fputcsv($output, array_map( array( $this, 'neutralizar_formula' ), array($log['created_at'], $log['user_id'], $username, $name, $action_label, $base_slug, $base_name, $old_final, $new_final) ), ',', '"', '\\');
                     }
                     fclose($output);
                     exit;
                 } elseif ($export_type === 'json') {
                     header('Content-Type: application/json; charset=utf-8');
-                    header('Content-Disposition: attachment; filename=' . $filename . '.json');
+                    header('Content-Disposition: attachment; filename="' . $filename . '.json"');
                     echo wp_json_encode($logs);
                     exit;
                 }
@@ -284,10 +313,12 @@ class CREA_Admin {
             if ( ! wp_verify_nonce( $_POST['crea_delete_base_nonce'], 'crea_delete_base_action' ) ) wp_die( 'Error de seguridad.' );
             
             $id = intval( $_POST['delete_id'] );
-            $slug = sanitize_title( $_POST['delete_slug'] );
             
+            // La tabla que se elimina es siempre la de la base indicada, no la que diga el formulario
             $old_data = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM $table_forms WHERE id = %d", $id ), ARRAY_A );
-            $base_name = $old_data ? $old_data['form_name'] : $slug;
+            if ( ! $old_data || $old_data['form_slug'] === '' ) wp_die( 'Base de datos no encontrada.' );
+            $slug = $old_data['form_slug'];
+            $base_name = $old_data['form_name'];
             
             $diff = array();
             if ($old_data) {
@@ -322,6 +353,8 @@ class CREA_Admin {
 
             $field_name = sanitize_text_field($_POST['field_name']);
             $field_slug = str_replace('-', '_', sanitize_title($_POST['field_slug']));
+            $error_slug = $this->error_identificador( $field_slug, $base_id );
+            if ( $error_slug !== '' ) wp_die( esc_html( $error_slug ), '', array( 'back_link' => true ) );
             $field_type = sanitize_text_field($_POST['field_type']);
             $is_required = isset($_POST['is_required']) ? 1 : 0;
             
@@ -478,6 +511,8 @@ class CREA_Admin {
             } else {
                 $new_slug = str_replace('-', '_', sanitize_title($_POST['edit_field_slug']));
                 $new_type = sanitize_text_field($_POST['edit_field_type']);
+                $error_slug = $this->error_identificador( $new_slug, $base_id, $old_field );
+                if ( $error_slug !== '' ) wp_die( esc_html( $error_slug ), '', array( 'back_link' => true ) );
             }
 
             $new_name = sanitize_text_field($_POST['edit_field_name']);
@@ -631,12 +666,14 @@ class CREA_Admin {
             if ( ! wp_verify_nonce( $_POST['crea_delete_var_nonce'], 'crea_delete_var_action' ) ) wp_die( 'Error de seguridad.' );
             
             $var_id = intval($_POST['delete_var_id']);
-            $base_id = intval($_POST['base_id']);
             
             $old_field = $wpdb->get_row($wpdb->prepare("SELECT * FROM $table_fields WHERE id = %d", $var_id), ARRAY_A);
             if (!$old_field || $old_field['is_system'] == 1) wp_die('Variable protegida o no encontrada.');
             
+            // La base es la de la variable, no la que diga el formulario
+            $base_id = (int) $old_field['form_id'];
             $base_info = $wpdb->get_row($wpdb->prepare("SELECT form_name, form_slug FROM $table_forms WHERE id = %d", $base_id));
+            if (!$base_info) wp_die('Base de datos no encontrada.');
             $physical_table = $wpdb->prefix . "crea_data_" . $base_info->form_slug;
             $field_slug = $old_field['field_slug'];
             

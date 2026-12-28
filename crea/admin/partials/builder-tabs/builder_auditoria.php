@@ -22,8 +22,14 @@ $global_wp_tz = wp_timezone_string();
 $saved_user_tz = get_user_meta( $current_user_id, 'crea_audit_timezone', true );
 
 if ( isset( $_GET['crea_timezone_submitted'] ) ) {
-    $selected_tz = sanitize_text_field( $_GET['crea_timezone'] );
-    if ( isset( $_GET['save_timezone'] ) && $_GET['save_timezone'] === '1' ) {
+    $selected_tz = isset( $_GET['crea_timezone'] ) ? sanitize_text_field( wp_unslash( $_GET['crea_timezone'] ) ) : '';
+    if ( ! in_array( $selected_tz, timezone_identifiers_list(), true ) ) $selected_tz = $global_wp_tz;
+
+    // La preferencia solo se guarda si la petición sale de este formulario
+    $nonce_valido = isset( $_GET['crea_auditoria_nonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_GET['crea_auditoria_nonce'] ) ), 'crea_auditoria' );
+    if ( ! $nonce_valido ) {
+        $saved_user_tz = $selected_tz;
+    } elseif ( isset( $_GET['save_timezone'] ) && $_GET['save_timezone'] === '1' ) {
         update_user_meta( $current_user_id, 'crea_audit_timezone', $selected_tz );
         $saved_user_tz = $selected_tz;
     } else {
@@ -118,6 +124,7 @@ if ( !empty($selected_slug) ) {
         <input type="hidden" name="page" value="crea-builder">
         <input type="hidden" name="tab" value="auditoria">
         <input type="hidden" name="crea_timezone_submitted" value="1">
+        <?php wp_nonce_field( 'crea_auditoria', 'crea_auditoria_nonce', false ); ?>
         
         <div style="display: flex; gap: 20px; flex-wrap: wrap; margin-bottom: 15px;">
             <div style="flex: 2; min-width: 250px;">

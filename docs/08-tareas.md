@@ -13,16 +13,17 @@
 
 ## Antes de seguir
 
-- [ ] **T-000** Probar la 0.26.0 en un sitio completo: filtros, descargas y editor HTML `S`
+- [ ] **T-000** Probar la 0.26.1 en un sitio completo: filtros, descargas y editor HTML `S`
 
 ## Etapa 1 — Datos confiables
 
 Cada función terminada sube el segundo número: 0.27.0, 0.28.0…
 
-- [ ] **T-001** Validar en el servidor obligatorios, opciones, límites, fechas y números `M`
+- [ ] **T-001** Validar en el servidor obligatorios, opciones, límites, fechas y números; guardar vacíos como `NULL` y los códigos de varias casillas como texto `M`
 - [ ] **T-002** Guardar el historial de cada registro cuando la base lo tenga activado `M`
 - [ ] **T-003** Pantalla de permisos por rol y por base `M`
 - [ ] **T-004** Incluir las librerías en el plugin o fijar versión e integridad `M`
+- [ ] **T-013** Una sola definición de las tablas maestras, probada en MySQL, y comprobar cada cambio de estructura antes de darlo por hecho `M`
 
 ## Etapa 2 — Uso cotidiano
 

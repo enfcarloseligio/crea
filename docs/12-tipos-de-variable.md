@@ -34,6 +34,9 @@ Los tamaños son los iniciales; cambian con los ajustes. Toda variable puede ser
 
 Una relación muestra como opciones los valores distintos de una variable de otra base, con una condición opcional. Se guarda **una copia del texto**: si después cambia en la base de origen, el registro conserva el anterior.
 
+> [!IMPORTANT]
+> Quien captura ve **todos** los valores de la variable elegida, aunque no pueda consultar la base maestra. No relaciones variables con datos personales; para limitarlas usa el filtro `crea_opciones_relacion`.
+
 ## ✏️ Cambios con registros guardados
 
 Cuando la base ya tiene registros, el tipo y el identificador de la variable quedan bloqueados. Se pueden cambiar el nombre, la obligatoriedad, el orden y los ajustes, pero la columna no cambia de tamaño.

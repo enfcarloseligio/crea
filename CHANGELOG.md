@@ -6,9 +6,26 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/
 
 ## [Sin publicar]
 
+## [0.26.1] - 2026-12-28
+
+### Corregido
+- Al corregir un registro, las variables de relación aparecían vacías y se perdía su valor al guardar.
+- La tabla no mostraba los botones de página y marcaba un error en bases sin registros.
+- No se podían editar las variables de texto corto y largo.
+
+### Seguridad
+- Borrar una base o una variable usa siempre los datos guardados, no los del formulario: ya no puede afectar a otra base.
+- El editor HTML descarta clases e identificadores, que permitían imitar cuadros del plugin.
+- Los videos incrustados se muestran aislados. Ya no se aceptan `iframe` del propio sitio.
+- Las relaciones solo consultan bases y variables registradas, y el panel avisa quién verá sus valores.
+- La auditoría exige un nonce para exportar y para guardar la zona horaria.
+- El detalle de una variable se muestra siempre como texto en el panel.
+- El encabezado de los CSV también neutraliza las fórmulas.
+
 ### Añadido
-- Documentación completa en `docs/`, README nuevo y este historial.
-- `build.ps1`, que genera el ZIP instalable.
+- Validación del identificador de las variables: formato, nombres reservados y repetidos.
+- Filtro `crea_opciones_relacion`.
+- Documentación completa en `docs/`, README nuevo, este historial y `build.ps1`, que genera el ZIP instalable.
 
 ## [0.26.0] - 2026-12-28
 

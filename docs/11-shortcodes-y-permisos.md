@@ -33,7 +33,7 @@ Siempre se exige haber iniciado sesión, aunque el filtro devuelva una capacidad
 
 ## 🎬 Videos incrustados
 
-El editor HTML solo conserva `iframe` por HTTPS de YouTube, Vimeo y del propio sitio. Para autorizar otro dominio:
+El editor HTML solo conserva `iframe` por HTTPS de YouTube y Vimeo, y los muestra aislados. Para autorizar otro dominio:
 
 ```php
 add_filter( 'crea_dominios_incrustados', function ( $dominios ) {

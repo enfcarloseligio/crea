@@ -1,7 +1,7 @@
 # 🧪 Plan de pruebas
 
 > [!NOTE]
-> Casilla marcada = comprobado en la 0.26.0, con WordPress 7.2 y PHP 8.4 en un sitio de prueba.
+> Casilla marcada = comprobado en la 0.26.1, con WordPress 7.2 y PHP 8.4 en un sitio de prueba.
 
 ## 🧱 Constructor
 
@@ -18,12 +18,14 @@
 - [x] Las comillas y los apóstrofos se guardan sin diagonales.
 - [x] El cuadro de edición abre con los datos del registro.
 - [x] Corregir un registro que no existe muestra un aviso.
+- [x] La relación conserva su valor al corregir, aunque ya no esté en el catálogo.
 - [ ] Los códigos de las opciones coinciden con el catálogo.
 - [ ] El editor HTML conserva negritas, colores, listas y tablas.
 
 ## 📊 Tabla
 
-- [ ] Búsqueda, orden, paginación, columnas y filtros.
+- [x] Con 60 registros hay tres páginas y los botones cambian de página.
+- [ ] Búsqueda, orden, columnas y filtros.
 - [ ] Zona horaria y pantalla completa.
 - [ ] Descarga en CSV, Excel, JSON y PDF con los filtros aplicados.
 - [ ] Más de 5,000 registros muestran el aviso de límite.
@@ -37,6 +39,9 @@
 - [x] Los `iframe` de dominios no autorizados se eliminan.
 - [x] Una celda que empieza con `=` se descarga como texto en el CSV.
 - [x] Un Suscriptor no puede usar las acciones del panel.
+- [x] Borrar una base con el identificador de otra solo borra la indicada.
+- [x] No se aceptan identificadores reservados ni repetidos.
+- [x] Exportar la auditoría sin nonce se rechaza.
 
 ## 📱 Pantallas
 
