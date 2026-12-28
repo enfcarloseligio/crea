@@ -251,7 +251,7 @@ class CREA_Shortcodes {
     /**
      * Sanitiza código HTML preservando atributos de diseño, colores inline y elementos de video.
      */
-    private function sanitize_rich_html( $html ) {
+    public function sanitize_rich_html( $html ) {
         $limpio = $this->limpiar_html( (string) $html );
         if ( is_string( $limpio ) ) return $limpio;
 

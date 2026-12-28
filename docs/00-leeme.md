@@ -17,6 +17,7 @@
 |---|---|
 | Instalarlo, actualizarlo o quitarlo | [10 · Instalación](10-instalacion.md) |
 | Poner un formulario o una tabla en una página | [11 · Shortcodes y permisos](11-shortcodes-y-permisos.md) |
+| Cargar un Excel o descargar una base | [13 · Importar y exportar](13-importar-y-exportar.md) |
 | Elegir el tipo de cada variable | [12 · Tipos de variable](12-tipos-de-variable.md) |
 | Cambiar el código | [02 · Arquitectura](02-arquitectura.md) → [04 · Reglas](04-reglas.md) |
 | Saber qué riesgos hay | [06 · Seguridad](06-seguridad.md) |
@@ -38,6 +39,7 @@
 | 10 | [Instalación](10-instalacion.md) | ¿Cómo se instala, actualiza y quita? |
 | 11 | [Shortcodes y permisos](11-shortcodes-y-permisos.md) | ¿Qué pongo en cada página y quién lo ve? |
 | 12 | [Tipos de variable](12-tipos-de-variable.md) | ¿Cómo se guarda cada dato? |
+| 13 | [Importar y exportar](13-importar-y-exportar.md) | ¿Cómo entran y salen los datos? |
 
 ## 🔄 Mantener la documentación viva
 

@@ -58,7 +58,7 @@ foreach ( $fields as $f ) {
 
 <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
 <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+<script src="<?php echo esc_url( CREA_URL . 'assets/libs/sheetjs/xlsx.full.min.js?ver=0.20.3' ); ?>"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
 
@@ -241,6 +241,7 @@ foreach ( $fields as $f ) {
     .crea-html-preview-canvas u { text-decoration: underline; }
     .crea-html-preview-canvas table { border-collapse: collapse; width: 100%; margin: 1em 0; }
     .crea-html-preview-canvas table td, .crea-html-preview-canvas table th { border: 1px solid #cbd5e1; padding: 8px 12px; }
+    .crea-por-revisar { display: inline-block; background: #FEF3C7; color: #78350F; border-radius: 4px; padding: 2px 8px; margin: 4px 0; font-size: 12px; font-weight: 600; }
     .crea-historial-evento { border-bottom: 1px solid #e2e8f0; padding: 0 0 15px; margin: 0 0 15px; }
     .crea-historial-evento h4 { margin: 0; }
     .crea-historial-evento p { margin: 2px 0 10px; color: #475569; font-size: 13px; }
@@ -385,6 +386,9 @@ foreach ( $fields as $f ) {
                     </label>
                 </div>
 
+                <?php $por_revisar = count( array_filter( array_column( $records, 'crea_revision' ) ) ); if ( $is_editor_mode && $por_revisar ) : ?>
+                <label class="crea-control-item"><input type="checkbox" class="crea-solo-revisar"> Solo por revisar (<?php echo intval( $por_revisar ); ?>)</label>
+                <?php endif; ?>
                 <?php if ( CREA_Permisos::puede( 'descargar', $base_id ) ) : ?>
                 <div class="crea-export-group">
                     <span style="font-size:12px; color:#64748b; font-weight:600;">Exportar:</span>
@@ -451,6 +455,7 @@ foreach ( $fields as $f ) {
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
                                 Editar
                             </button>
+                            <?php if ( ! empty( $row['crea_revision'] ) ) : ?><span class="crea-por-revisar">Por revisar</span><?php endif; ?>
                             <?php if ( CREA_Registros::lleva_historial( $form ) ) : ?>
                             <button type="button" class="crea-btn-cell crea-btn-historial" data-id="<?php echo esc_attr($row['id']); ?>" aria-label="Historial del registro <?php echo esc_attr($row['id']); ?>">Historial</button>
                             <?php endif; ?>
@@ -632,7 +637,7 @@ document.addEventListener('DOMContentLoaded', function() {
         modalViewContent.innerHTML = eventos.map(ev => {
             const fecha = new Intl.DateTimeFormat('es-MX', { dateStyle: 'medium', timeStyle: 'short', timeZone: zona }).format(new Date(ev.fecha));
             const detalle = ev.cambios.map(c => `<tr><th scope="row">${escaparHTML(c.nombre)}</th><td>${texto(c.antes)}</td><td>${texto(c.despues)}</td></tr>`).join('');
-            return `<section class="crea-historial-evento"><h4>${ev.accion === 'create' ? 'Captura' : 'Corrección'} · ${escaparHTML(ev.usuario || 'Usuario desconocido')}</h4><p>${escaparHTML(fecha)} (${escaparHTML(zona)})</p>` +
+            return `<section class="crea-historial-evento"><h4>${({ create: 'Captura', import: 'Importación' })[ev.accion] || 'Corrección'} · ${escaparHTML(ev.usuario || 'Usuario desconocido')}</h4><p>${escaparHTML(fecha)} (${escaparHTML(zona)})</p>` +
                 (detalle ? `<div class="crea-historial-tabla"><table><thead><tr><th scope="col">Dato</th><th scope="col">Antes</th><th scope="col">Después</th></tr></thead><tbody>${detalle}</tbody></table></div>` : '') + '</section>';
         }).join('');
     });
@@ -899,6 +904,8 @@ document.addEventListener('DOMContentLoaded', function() {
     }
     
     searchInput.addEventListener('input', applyFilters);
+    const soloRevisar = wrapper.querySelector('.crea-solo-revisar');
+    if (soloRevisar) soloRevisar.addEventListener('change', applyFilters);
 
     let filteredRows = [...allRows];
     function applyFilters() {
@@ -915,6 +922,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
         filteredRows = allRows.filter(row => {
             if (query && !row.textContent.toLowerCase().includes(query)) return false;
+            if (soloRevisar && soloRevisar.checked && !row.querySelector('.crea-por-revisar')) return false;
 
             const dateCell = row.querySelector('.crea-cell-date');
             if (dateCell && isLoggedIn) {

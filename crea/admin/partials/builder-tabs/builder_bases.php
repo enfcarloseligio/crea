@@ -174,6 +174,11 @@ if ( $msg === 'deleted' ) echo '<div class="notice notice-success is-dismissible
                                 <span class="dashicons dashicons-admin-links"></span>
                             </button>
                             
+                            <?php $con_permisos = ! empty( $base['permisos'] ); ?>
+                            <a class="button button-small crea-icon-btn" href="<?php echo esc_url( admin_url( 'admin.php?page=crea-builder&tab=permisos&base_id=' . intval( $base['id'] ) ) ); ?>" title="Permisos: <?php echo $con_permisos ? 'propios de esta base' : 'generales'; ?>">
+                                <span class="dashicons <?php echo $con_permisos ? 'dashicons-lock' : 'dashicons-groups'; ?>"></span><span class="screen-reader-text">Permisos de <?php echo esc_html( $base['form_name'] ); ?></span>
+                            </a>
+
                             <button type="button" class="button button-small crea-icon-btn crea-open-delete" style="color: var(--crea-danger); border-color: var(--crea-danger);" 
                                 data-id="<?php echo $base['id']; ?>" data-slug="<?php echo esc_attr($base['form_slug']); ?>" data-cols="<?php echo intval($count_cols); ?>" data-rows="<?php echo intval($count_rows); ?>" data-size="<?php echo esc_attr( $size_str ); ?>" title="Eliminar Base">
                                 <span class="dashicons dashicons-trash"></span>

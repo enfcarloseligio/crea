@@ -90,7 +90,7 @@ class CREA_Admin {
         if ( ! preg_match( '/^[a-z0-9_]{1,60}$/', $slug ) ) {
             return 'El identificador solo admite letras sin acento, números y guion bajo, con 60 caracteres como máximo.';
         }
-        if ( in_array( $slug, array( 'id', 'created_at', 'created_by', 'updated_at', 'updated_by' ), true ) ) {
+        if ( in_array( $slug, array( 'id', 'created_at', 'created_by', 'updated_at', 'updated_by', 'crea_lote', 'crea_revision' ), true ) ) {
             return 'El identificador «' . $slug . '» está reservado por el sistema. Elige otro.';
         }
 
@@ -379,6 +379,7 @@ class CREA_Admin {
             $wpdb->delete( $table_fields, array( 'form_id' => $id ), array( '%d' ) );
             // El historial contiene datos de los registros: se elimina con ellos
             $wpdb->delete( $wpdb->prefix . 'crea_historial', array( 'form_id' => $id ), array( '%d' ) );
+            $wpdb->delete( $wpdb->prefix . 'crea_lotes', array( 'form_id' => $id ), array( '%d' ) );
             $wpdb->delete( $table_forms, array( 'id' => $id ), array( '%d' ) );
             
             $log_payload = array( 'user' => $user_snapshot, 'base_slug' => $slug, 'base_name' => $base_name, 'diff' => $diff );
@@ -501,6 +502,8 @@ class CREA_Admin {
                 created_by bigint(20) DEFAULT NULL,
                 updated_at datetime DEFAULT NULL,
                 updated_by bigint(20) DEFAULT NULL,
+                crea_lote bigint(20) DEFAULT NULL,
+                crea_revision text,
                 PRIMARY KEY  (id)
             ) {$wpdb->get_charset_collate()};";
             dbDelta( $sql_physical );

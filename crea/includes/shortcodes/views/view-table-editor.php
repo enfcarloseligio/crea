@@ -64,6 +64,7 @@ include plugin_dir_path( __FILE__ ) . 'view-table.php';
         overflow: hidden;
     }
 
+    .crea-nota-revision { background: #FEF3C7; color: #78350F; border-left: 4px solid #F59E0B; border-radius: 4px; padding: 12px 16px; margin: 0 0 15px; white-space: pre-line; }
     .crea-modal-header { padding: 16px 20px; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center; background: #f8fafc; flex-shrink: 0; }
     .crea-modal-header h3 { margin: 0; font-size: 1.2em; color: #0f172a; }
     
@@ -139,6 +140,7 @@ include plugin_dir_path( __FILE__ ) . 'view-table.php';
             <?php echo $this->bloque_pendiente( $this->pendiente_de( $base_id, true ), $fields, 'crea-pendiente-edicion-' . $base_id ); ?>
 
             <div class="crea-modal-body">
+                <div id="crea-nota-revision" class="crea-nota-revision" hidden></div>
                 <div class="crea-form-grid">
                     <?php 
                     foreach ( $fields as$field ) : 
@@ -243,6 +245,9 @@ document.addEventListener('DOMContentLoaded', function() {
         displayFolio.textContent = recordId;
         inputRecordId.value = recordId;
         document.getElementById('crea-input-version').value = rowData.updated_at || '';
+        const nota = document.getElementById('crea-nota-revision');
+        nota.hidden = !rowData.crea_revision;
+        nota.textContent = rowData.crea_revision ? 'Por revisar. Al guardar se dará por revisado:\n' + rowData.crea_revision : '';
         
         for (const [key, value] of Object.entries(rowData)) {
             const inputs = formEdit.querySelectorAll(`[name="crea_data[${key}]"], [name="crea_data[${key}][]"]`);

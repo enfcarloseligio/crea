@@ -106,6 +106,11 @@ class CREA_Registros {
 		$usuario = get_current_user_id() ?: null;
 		$cambios = $actual ? self::cambios( $variables, $datos, $actual ) : array();
 
+		// Corregir un registro importado con errores lo da por revisado, aunque el dato ya estuviera bien
+		if ( $actual && ! empty( $actual['crea_revision'] ) ) {
+			$datos['crea_revision'] = null;
+			$cambios[] = array( 'variable' => 'crea_revision', 'nombre' => 'Por revisar', 'antes' => (string) $actual['crea_revision'], 'despues' => '' );
+		}
 		if ( $actual && ! $cambios ) return 'sin_cambios';
 
 		$datos['updated_at'] = $ahora;
@@ -192,7 +197,7 @@ class CREA_Registros {
 			$base_id, $registro_id, self::LIMITE_HISTORIAL
 		), ARRAY_A );
 
-		return array_map( function ( $fila ) {
+		$eventos = array_map( function ( $fila ) {
 			return array(
 				'accion'  => $fila['action_type'],
 				'usuario' => $fila['user_name'],
@@ -200,6 +205,16 @@ class CREA_Registros {
 				'cambios' => json_decode( $fila['changes_json'], true ) ?: array(),
 			);
 		}, (array) $filas );
+
+		// Un registro importado no tiene captura: su origen es el lote
+		$base = $wpdb->get_var( $wpdb->prepare( "SELECT form_slug FROM {$wpdb->prefix}crea_forms WHERE id = %d", $base_id ) );
+		$lote = $base ? $wpdb->get_row( $wpdb->prepare(
+			"SELECT l.* FROM {$wpdb->prefix}crea_lotes l INNER JOIN `{$wpdb->prefix}crea_data_$base` d ON d.crea_lote = l.id WHERE d.id = %d", $registro_id
+		), ARRAY_A ) : null;
+		if ( $lote ) {
+			$eventos[] = array( 'accion' => 'import', 'usuario' => $lote['user_name'], 'fecha' => str_replace( ' ', 'T', $lote['created_at'] ) . 'Z', 'cambios' => array() );
+		}
+		return $eventos;
 	}
 
 	// ============================================================
@@ -211,13 +226,24 @@ class CREA_Registros {
 	 */
 	private static function normalizar_entrada( $valor, $tipo ) {
 		if ( $tipo === 'checkbox' ) {
-			$lista = array_map( function ( $v ) { return trim( sanitize_text_field( (string) $v ) ); }, array_filter( (array) $valor, 'is_scalar' ) );
+			$lista = array_map( function ( $v ) { return self::texto_limpio( $v, false ); }, array_filter( (array) $valor, 'is_scalar' ) );
 			return array_values( array_unique( array_filter( $lista, function ( $v ) { return $v !== ''; } ) ) );
 		}
 		if ( ! is_scalar( $valor ) ) return '';
 		if ( $tipo === 'text_html' ) return (string) $valor;
-		if ( $tipo === 'text_long' ) return trim( sanitize_textarea_field( (string) $valor ) );
-		return trim( sanitize_text_field( (string) $valor ) );
+		return self::texto_limpio( $valor, $tipo === 'text_long' );
+	}
+
+	/**
+	 * Texto plano sin caracteres de control. Conserva los signos < y >: sanitize_text_field() borraría el
+	 * correo de «Nombre <correo@sitio.mx>». Por eso toda salida de un registro debe escaparse.
+	 */
+	private static function texto_limpio( $valor, $varios_renglones ) {
+		$texto = wp_check_invalid_utf8( (string) $valor );
+		$texto = $varios_renglones
+			? preg_replace( '/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', '', $texto )
+			: preg_replace( '/[\x00-\x1F\x7F\s]+/u', ' ', $texto );
+		return trim( (string) $texto );
 	}
 
 	/**

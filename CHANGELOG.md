@@ -6,6 +6,20 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/
 
 ## [Sin publicar]
 
+## [0.29.0] - 2026-12-28
+
+### Añadido
+- **Importar CSV y Excel**, en la pestaña **Importar y exportar**: propone a qué variable va cada columna, revisa sin guardar, muestra los errores por renglón y permite deshacer la importación completa.
+- Los renglones con errores se pueden importar marcados **«por revisar»**: el dato dudoso queda vacío y su valor original, en una nota. Al corregir el registro, la marca se quita.
+- Reconoce fechas `dd/mm/aaaa`, horas de 12 horas, números con miles, opciones sin acentos o con otras mayúsculas, y registros maestros por su nombre o su clave.
+- Folio opcional para no duplicar al repetir una importación.
+- **Descarga de la base completa y del diccionario de datos** en CSV, desde el servidor.
+- Botón de permisos en «Mis Bases».
+
+### Cambiado
+- La librería de Excel viene incluida en el plugin (SheetJS 0.20.3); antes se cargaba de un CDN y sin versión fija.
+- Los textos conservan los signos `<` y `>`: se perdía el correo en «Nombre <correo@sitio.mx>».
+
 ## [0.28.0] - 2026-12-28
 
 ### Añadido

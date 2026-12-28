@@ -11,7 +11,7 @@ Plugin clásico de WordPress en PHP, sin compilación ni dependencias instaladas
 | Servidor | PHP 7.4 o posterior y WordPress |
 | Datos | MySQL o MariaDB, con `$wpdb` y `dbDelta` |
 | Panel | jQuery, jQuery UI Sortable, selector de color de WordPress, Select2 |
-| Tabla y formulario | JavaScript sin framework, Select2, Jodit, SheetJS y jsPDF (desde CDN) |
+| Tabla y formulario | JavaScript sin framework, Select2, Jodit y jsPDF desde CDN; SheetJS incluida en el plugin |
 
 ## 📁 Estructura
 
@@ -27,10 +27,11 @@ crea/                      ← repositorio
     │   ├── class-crea-admin.php       ← menú, acciones del panel, AJAX y auditoría
     │   ├── assets/                    ← CSS y JavaScript del panel
     │   └── partials/
-    │       ├── builder-tabs/          ← Mis Bases, Variables, Permisos y Auditoría
+    │       ├── builder-tabs/          ← Mis Bases, Variables, Permisos, Importar y Auditoría
     │       └── settings-tabs/         ← General, Apariencia y Permisos
     └── includes/
         ├── class-crea.php             ← carga el panel
+        ├── class-crea-importador.php  ← importación por lotes y exportación
         ├── class-crea-permisos.php    ← quién puede hacer qué en cada base
         ├── class-crea-relaciones.php  ← ligas entre bases
         ├── class-crea-registros.php   ← validación, guardado e historial
@@ -53,6 +54,7 @@ crea/                      ← repositorio
 | `{p}crea_fields` | Una fila por variable: nombre, identificador, tipo, obligatoria, ajustes (JSON) y orden |
 | `{p}crea_audit_log` | Cambios de estructura, con una copia del usuario y del valor anterior y nuevo |
 | `{p}crea_historial` | Cambios de los registros: valor anterior y nuevo, usuario y fecha |
+| `{p}crea_lotes` | Importaciones: archivo, quién, cuándo y cuántos registros |
 | `{p}crea_data_<base>` | Los registros de esa base: `id`, fechas y usuarios de creación y edición, y una columna por variable |
 
 ```mermaid

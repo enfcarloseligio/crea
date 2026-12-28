@@ -110,6 +110,27 @@ class CREA_Relaciones {
 	}
 
 	/**
+	 * Cuántos registros de otras bases están ligados a los de un lote importado.
+	 */
+	public static function registros_ligados( $base_slug, $lote ) {
+		global $wpdb;
+		$maestra = $wpdb->prefix . 'crea_data_' . $base_slug;
+		$filas   = $wpdb->get_results(
+			"SELECT b.form_slug, v.field_slug, v.config FROM {$wpdb->prefix}crea_fields v
+			 INNER JOIN {$wpdb->prefix}crea_forms b ON b.id = v.form_id WHERE v.field_type = 'relation'",
+			ARRAY_A
+		);
+		$total = 0;
+		foreach ( (array) $filas as $fila ) {
+			$config = json_decode( (string) $fila['config'], true ) ?: array();
+			$tabla  = $wpdb->prefix . 'crea_data_' . $fila['form_slug'];
+			if ( ! self::es_clave( $config ) || $config['rel_base'] !== $base_slug || ! CREA_DB::tabla_existe( $tabla ) ) continue;
+			$total += (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM `$tabla` WHERE `{$fila['field_slug']}` IN ( SELECT id FROM `$maestra` WHERE crea_lote = %d )", $lote ) );
+		}
+		return $total;
+	}
+
+	/**
 	 * Tabla y columnas de la base maestra. Solo admite bases y variables registradas, porque sus nombres
 	 * forman parte del SQL.
 	 *

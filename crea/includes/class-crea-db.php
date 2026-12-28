@@ -20,6 +20,19 @@ class CREA_DB {
 	}
 
 	/**
+	 * Agrega a las bases existentes el lote de cada registro y su nota «por revisar».
+	 */
+	private static function agregar_columnas_de_importacion() {
+		global $wpdb;
+		foreach ( (array) $wpdb->get_col( "SELECT form_slug FROM {$wpdb->prefix}crea_forms" ) as $slug ) {
+			$tabla = $wpdb->prefix . 'crea_data_' . $slug;
+			if ( ! self::tabla_existe( $tabla ) || self::columna_existe( $tabla, 'crea_lote' ) ) continue;
+			$wpdb->query( "ALTER TABLE `$tabla` ADD COLUMN crea_lote BIGINT(20) DEFAULT NULL" );
+			$wpdb->query( "ALTER TABLE `$tabla` ADD COLUMN crea_revision TEXT DEFAULT NULL" );
+		}
+	}
+
+	/**
 	 * Pasa a texto los códigos de las casillas: varias opciones («1, 3») no caben en una columna numérica.
 	 */
 	private static function ampliar_codigos_de_casillas() {
@@ -134,6 +147,26 @@ class CREA_DB {
 			KEY registro (form_id,record_id)
 		) $charset_collate;";
 		dbDelta( $sql_history );
+
+		// Importaciones: cada una es un lote que se puede deshacer
+		$table_batches = $wpdb->prefix . 'crea_lotes';
+		$sql_batches = "CREATE TABLE $table_batches (
+			id bigint(20) NOT NULL AUTO_INCREMENT,
+			form_id bigint(20) NOT NULL,
+			archivo varchar(250) DEFAULT '',
+			user_id bigint(20) DEFAULT 0,
+			user_name varchar(250) DEFAULT '',
+			guardadas int(11) DEFAULT 0,
+			por_revisar int(11) DEFAULT 0,
+			omitidas int(11) DEFAULT 0,
+			created_at datetime DEFAULT NULL,
+			undone_at datetime DEFAULT NULL,
+			PRIMARY KEY  (id),
+			KEY form_id (form_id)
+		) $charset_collate;";
+		dbDelta( $sql_batches );
+
+		self::agregar_columnas_de_importacion();
 
 		self::ampliar_codigos_de_casillas();
 

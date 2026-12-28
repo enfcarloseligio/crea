@@ -58,6 +58,18 @@
 **Razón:** una copia queda desactualizada y no permite cruzar bases.
 **Consecuencias:** la base maestra no se puede borrar mientras se use, y su liga no cambia cuando ya hay registros.
 
+## ADR-012 — El navegador lee el archivo que se importa
+
+**Decisión:** el archivo se abre en el navegador y los renglones se envían por partes; el servidor valida cada uno con las mismas reglas del formulario.
+**Razón:** así no queda una copia con datos personales en el servidor, y una base grande no agota el tiempo de PHP.
+**Consecuencias:** hay que dejar la página abierta. Si se interrumpe, lo guardado aparece como un lote que se puede deshacer.
+
+## ADR-013 — Los errores no impiden importar
+
+**Decisión:** un renglón con errores puede entrar marcado «por revisar», sin el dato dudoso y con su valor en una nota.
+**Razón:** los archivos reales traen errores, y corregirlos dentro deja historial.
+**Consecuencias:** un registro puede tener vacío un dato obligatorio hasta que alguien lo corrija.
+
 ## ADR-007 — Historia de Git por versión
 
 **Decisión:** el 2026-12-28 se reorganizó la historia en un commit y una etiqueta por versión.

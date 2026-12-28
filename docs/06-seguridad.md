@@ -27,7 +27,7 @@ Nadie ve ni modifica registros sin una cuenta con permiso, y lo que alguien capt
 | # | Riesgo | Mitigación prevista |
 |:---:|---|---|
 | 3 | Quitar la descarga solo oculta los botones: quien consulta la tabla recibe los datos en su pantalla | [T-006](08-tareas.md) |
-| 4 | Las librerías externas se cargan de un CDN sin verificar su integridad, y SheetJS sin fijar versión | [T-004](08-tareas.md) |
+| 4 | Select2, Jodit y jsPDF se cargan de un CDN sin verificar su integridad | [T-004](08-tareas.md) |
 | 5 | Desinstalar no borra las tablas: hay que quitarlas a mano | [T-005](08-tareas.md) |
 | 6 | La página entrega todos los registros de la base, con sus columnas internas, a quien puede consultarla | [T-006](08-tareas.md) |
 | 7 | Quien captura ve los valores de la variable que usa una relación, aunque no pueda consultar la base maestra | El panel lo avisa; el filtro `crea_opciones_relacion` permite limitarlo |
@@ -40,7 +40,7 @@ Nadie ve ni modifica registros sin una cuenta con permiso, y lo que alguien capt
 
 | Servicio | Qué carga | Dónde |
 |---|---|---|
-| jsDelivr | Select2, SheetJS | Panel, formulario y tabla |
+| jsDelivr | Select2 | Panel, formulario y tabla |
 | cdnjs | Jodit, jsPDF y su complemento de tablas | Formulario y tabla |
 | Google Fonts | Tipografías del editor | Formulario |
 

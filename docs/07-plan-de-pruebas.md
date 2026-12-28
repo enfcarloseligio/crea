@@ -1,7 +1,7 @@
 # 🧪 Plan de pruebas
 
 > [!NOTE]
-> Casilla marcada = comprobado en la 0.28.0, con WordPress 7.2 y PHP 8.4 en un sitio de prueba.
+> Casilla marcada = comprobado en la 0.29.0, con WordPress 7.2 y PHP 8.4 en un sitio de prueba.
 
 ## 🧱 Constructor
 
@@ -32,6 +32,14 @@
 - [x] No se puede borrar una base ni una variable de la que depende otra.
 - [x] Los códigos de las opciones coinciden con el catálogo.
 - [ ] El editor HTML conserva negritas, colores, listas y tablas.
+
+## 🔄 Importación
+
+- [x] Un archivo real de 2,611 renglones y 28 columnas entra completo; cada celda coincide con el archivo o está explicada en una nota.
+- [x] Revisar no guarda nada, y repetir con folio no duplica.
+- [x] Deshacer conserva los registros corregidos y se bloquea si hay registros ligados.
+- [x] Solo un administrador puede importar.
+- [ ] Un archivo de más de 50,000 renglones.
 
 ## 📊 Tabla
 
