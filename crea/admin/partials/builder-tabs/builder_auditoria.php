@@ -80,7 +80,10 @@ $action_labels = [
     'add_col'     => '<span class="dashicons dashicons-plus-alt2" style="color:#16A34A;"></span> Creación de Variable',
     'edit_col'    => '<span class="dashicons dashicons-admin-generic" style="color:var(--crea-warning);"></span> Edición de Variable',
     'update_perms' => '<span class="dashicons dashicons-lock" style="color:var(--crea-warning);"></span> Cambio de Permisos',
-    'delete_col'  => '<span class="dashicons dashicons-trash" style="color:var(--crea-danger);"></span> Eliminación de Variable', // Añadido para el evento de borrado
+    'delete_col'  => '<span class="dashicons dashicons-trash" style="color:var(--crea-danger);"></span> Eliminación de Variable',
+    'add_board'    => '<span class="dashicons dashicons-chart-bar" style="color:#16A34A;"></span> Creación de Tablero',
+    'edit_board'   => '<span class="dashicons dashicons-chart-bar" style="color:var(--crea-warning);"></span> Edición de Tablero',
+    'delete_board' => '<span class="dashicons dashicons-chart-bar" style="color:var(--crea-danger);"></span> Eliminación de Tablero',
 ];
 
 $logs = [];
@@ -190,6 +193,11 @@ if ( !empty($selected_slug) ) {
                             <option value="add_col" <?php selected($filter_action, 'add_col'); ?>>Creación de Variable</option>
                             <option value="edit_col" <?php selected($filter_action, 'edit_col'); ?>>Edición de Variable</option>
                             <option value="delete_col" <?php selected($filter_action, 'delete_col'); ?>>Eliminación de Variable</option>
+                        </optgroup>
+                        <optgroup label="Tableros">
+                            <option value="add_board" <?php selected($filter_action, 'add_board'); ?>>Creación de Tablero</option>
+                            <option value="edit_board" <?php selected($filter_action, 'edit_board'); ?>>Edición de Tablero</option>
+                            <option value="delete_board" <?php selected($filter_action, 'delete_board'); ?>>Eliminación de Tablero</option>
                         </optgroup>
                     </select>
                 </div>

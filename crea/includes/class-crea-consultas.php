@@ -189,17 +189,21 @@ class CREA_Consultas {
 		foreach ( $origen['variables'] as $variable ) {
 			$slug = $variable['field_slug'];
 			if ( ! isset( $pedido['filtros'][ $slug ] ) || ! self::es_filtrable( $variable ) ) continue;
-			$valor = $pedido['filtros'][ $slug ];
-			if ( self::es_relacion_clave( $variable ) ) {
-				$partes[] = $wpdb->prepare( "d.`$slug` = %d", $valor );
-			} elseif ( $variable['field_type'] === 'checkbox' ) {
-				// Guarda varias opciones juntas («A, B»): se busca una completa
-				$partes[] = $wpdb->prepare( "CONCAT(', ', d.`$slug`, ', ') LIKE %s", '%, ' . $wpdb->esc_like( $valor ) . ', %' );
-			} else {
-				$partes[] = $wpdb->prepare( "d.`$slug` = %s", $valor );
-			}
+			$partes[] = self::condicion_de_valor( $variable, $pedido['filtros'][ $slug ] );
 		}
 		return $partes ? ' WHERE (' . implode( ') AND (', $partes ) . ')' : '';
+	}
+
+	/**
+	 * Condición SQL, ya preparada, de los registros que tienen un valor en una variable.
+	 */
+	public static function condicion_de_valor( $variable, $valor ) {
+		global $wpdb;
+		$slug = $variable['field_slug'];
+		if ( self::es_relacion_clave( $variable ) ) return $wpdb->prepare( "d.`$slug` = %d", $valor );
+		// Una casilla guarda varias opciones juntas («A, B»): se busca una completa
+		if ( $variable['field_type'] === 'checkbox' ) return $wpdb->prepare( "CONCAT(', ', d.`$slug`, ', ') LIKE %s", '%, ' . $wpdb->esc_like( $valor ) . ', %' );
+		return $wpdb->prepare( "d.`$slug` = %s", $valor );
 	}
 
 	/**
@@ -258,7 +262,7 @@ class CREA_Consultas {
 		global $wpdb;
 		$tabla     = $origen['tabla'];
 		$filtrable = array_values( array_filter( $origen['variables'], array( __CLASS__, 'es_filtrable' ) ) );
-		$clave     = 'crea_res_' . (int) $origen['base']['id'] . '_' . md5( get_option( self::opcion( $origen['base']['id'] ), '' ) . CREA_VERSION . wp_json_encode( array_map( function ( $v ) { return array( $v['field_slug'], $v['field_type'], $v['config'] ); }, $filtrable ) ) );
+		$clave     = 'crea_res_' . (int) $origen['base']['id'] . '_' . md5( self::version( $origen['base']['id'] ) . CREA_VERSION . wp_json_encode( array_map( function ( $v ) { return array( $v['field_slug'], $v['field_type'], $v['config'] ); }, $filtrable ) ) );
 		$guardado  = get_transient( $clave );
 		if ( is_array( $guardado ) ) return $guardado;
 
@@ -314,6 +318,13 @@ class CREA_Consultas {
 
 	private static function opcion( $base_id ) {
 		return 'crea_datos_' . (int) $base_id;
+	}
+
+	/**
+	 * Cambia cada vez que se guarda, importa o deshace algo en una base: sirve para la caché.
+	 */
+	public static function version( $base_id ) {
+		return (string) get_option( self::opcion( $base_id ), '' );
 	}
 
 	/**

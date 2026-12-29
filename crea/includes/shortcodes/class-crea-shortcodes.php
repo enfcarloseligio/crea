@@ -65,7 +65,7 @@ class CREA_Shortcodes {
      */
     public function enviar_cabeceras_sin_cache() {
         $entrada = is_singular() ? get_post() : null;
-        if ( $entrada && strpos( (string) $entrada->post_content, '[crea_table_' ) !== false ) nocache_headers();
+        if ( $entrada && preg_match( '/\[crea_table(ro)?_/', (string) $entrada->post_content ) ) nocache_headers();
     }
 
     /**

@@ -19,6 +19,7 @@ Nadie ve ni modifica registros sin una cuenta con permiso, y lo que alguien capt
 | Videos aislados (`sandbox`) y sin clases ni identificadores en el HTML | `limpiar_html()` |
 | Borrado de bases y variables a partir de los datos guardados | `class-crea-admin.php` |
 | Páginas con registros fuera de la caché | `DONOTCACHEPAGE` |
+| Tableros sin registros, con sesión, nonce y permiso; cifras pequeñas protegidas | `CREA_Tableros` y `CREA_Calculos` |
 | Validación de cada dato en el servidor | `CREA_Registros::preparar()` |
 | Historial visible solo para quien puede corregir | `ajax_historial()` |
 | Errores de la base de datos solo en el registro del servidor | `process_form_submission()` |
@@ -27,10 +28,10 @@ Nadie ve ni modifica registros sin una cuenta con permiso, y lo que alguien capt
 
 | # | Riesgo | Mitigación prevista |
 |:---:|---|---|
-| 3 | Quitar la descarga solo oculta los botones: quien consulta la tabla recibe los datos en su pantalla | [T-006](08-tareas.md) |
+| 3 | Quien consulta la tabla ve los datos en su pantalla y puede copiarlos, aunque no tenga permiso de descarga | Dar la consulta solo a quien la necesita; para lo demás, un tablero |
 | 4 | Select2, Jodit y jsPDF se cargan de un CDN sin verificar su integridad | [T-004](08-tareas.md) |
 | 5 | Desinstalar no borra las tablas: hay que quitarlas a mano | [T-005](08-tareas.md) |
-| 6 | La página entrega todos los registros de la base, con sus columnas internas, a quien puede consultarla | [T-006](08-tareas.md) |
+| 6 | Un tablero puede revelar un dato si todos los casos de un grupo lo comparten, o si se agrupa por una variable que identifica | La protección de cifras pequeñas reduce el riesgo; revisar cada tablero antes de compartirlo |
 | 7 | Quien captura ve los valores de la variable que usa una relación, aunque no pueda consultar la base maestra | El panel lo avisa; el filtro `crea_opciones_relacion` permite limitarlo |
 | 8 | Al codificar o quitar el código de una variable, un fallo en su segunda columna puede no avisarse | [T-013](08-tareas.md) |
 

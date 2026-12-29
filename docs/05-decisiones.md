@@ -76,7 +76,19 @@
 
 **Decisión:** la base de datos busca, filtra, ordena y cuenta; el navegador recibe una página, ya escapada.
 **Razón:** enviar todos los registros no servía para bases grandes y mostraba más datos de los necesarios.
-**Consecuencias:** cada filtro es una consulta. Los nombres de columna salen de las variables registradas, nunca de la petición. Todo cambio en los registros debe llamar a `CREA_Consultas::invalidar()`. El constructor de tableros usará este motor.
+**Consecuencias:** cada filtro es una consulta. Los nombres de columna salen de las variables registradas, nunca de la petición. Todo cambio en los registros debe llamar a `CREA_Consultas::invalidar()`. El constructor de tableros usa este motor.
+
+## ADR-015 — Las cifras pequeñas se ocultan y las demás se redondean
+
+**Decisión:** un tablero nuevo oculta las cifras menores de 5, sin distinguirlas de cero, y redondea los conteos a múltiplos de 5. El administrador puede cambiar el mínimo o quitarlo.
+**Razón:** solo ocultar no basta: con totales exactos y filtros, lo oculto se obtiene restando.
+**Consecuencias:** los totales pueden no coincidir con la suma de sus partes, y el tablero lo explica. No hay sumas de variables numéricas mientras la protección esté activa.
+
+## ADR-016 — Los tableros identifican las variables por su número
+
+**Decisión:** la configuración guarda el identificador numérico de cada variable, no su nombre.
+**Razón:** renombrar una variable no debe romper los tableros.
+**Consecuencias:** al borrar una variable, la tarjeta avisa que falta; no impide borrarla.
 
 ## ADR-007 — Historia de Git por versión
 

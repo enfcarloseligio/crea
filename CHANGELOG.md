@@ -6,6 +6,19 @@ El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/
 
 ## [Sin publicar]
 
+## [0.31.0] - 2026-12-28
+
+### Añadido
+- **Constructor de tableros**, en **CREA Builder → Tableros**: indicadores, barras, línea de tiempo, mapa por entidad y tabla cruzada, con vista previa. Se muestran con `[crea_tablero_ID]`.
+- Cada tablero nuevo empieza con una propuesta según las variables de la base.
+- Conteo, porcentaje, suma, promedio y mediana, calculados en el servidor y guardados en caché hasta que cambia un registro.
+- Filtros de año, mes y hasta seis variables que mueven todas las tarjetas.
+- **Protección de cifras pequeñas**, activada de fábrica en 5: oculta los grupos pequeños y redondea los conteos.
+- Permiso propio por tablero: se pueden compartir resultados sin dar acceso a los registros.
+- Cada gráfica se puede leer como tabla, recorrer con el teclado y descargar como imagen o CSV.
+- D3 7.9.0 y el mapa de entidades (INEGI, Marco Geoestadístico 2025, simplificado) vienen incluidos en el plugin.
+- Filtro `crea_puede_ver_tablero` y tres acciones nuevas en la auditoría.
+
 ## [0.30.0] - 2026-12-28
 
 ### Añadido

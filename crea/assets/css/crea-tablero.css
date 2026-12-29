@@ -1,0 +1,121 @@
+/* Ruta: wp-content/plugins/crea/assets/css/crea-tablero.css */
+
+/* ===== Contenedor ===== */
+.crea-tablero {
+	box-sizing: border-box;
+	width: 100%;
+	color: #0F172A;
+	container-type: inline-size;
+}
+.crea-tablero *, .crea-tablero *::before { box-sizing: border-box; }
+.crea-tablero [hidden] { display: none; }
+.crea-tab-encabezado { margin-bottom: 16px; }
+.crea-tab-encabezado h2 { margin: 0 0 4px; }
+.crea-tab-encabezado p { margin: 0; color: #475569; }
+
+/* ===== Filtros ===== */
+.crea-tab-filtros {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 12px;
+	align-items: flex-end;
+	margin-bottom: 12px;
+}
+.crea-tab-filtro { flex: 1 1 160px; max-width: 280px; }
+.crea-tab-filtro label { display: block; margin-bottom: 4px; font-size: 13px; font-weight: 600; color: #475569; }
+.crea-tab-filtro select {
+	width: 100%;
+	max-width: 100%;
+	height: 40px;
+	padding: 0 10px;
+	font: inherit;
+	font-size: 14px;
+	color: #0F172A;
+	background-color: #fff;
+	border: 1px solid #64748B;
+	border-radius: 6px;
+}
+.crea-tab-filtro select:disabled { color: #64748B; background-color: #F1F5F9; }
+
+.crea-tab-quitar, .crea-tab-botones button, .crea-tab-estado button {
+	padding: 0 12px;
+	font: inherit;
+	font-size: 13px;
+	color: #334155;
+	background: #fff;
+	border: 1px solid #CBD5E1;
+	border-radius: 6px;
+	cursor: pointer;
+}
+.crea-tab-quitar { height: 40px; }
+.crea-tab-botones button, .crea-tab-estado button { min-height: 30px; }
+.crea-tab-quitar:hover, .crea-tab-botones button:hover, .crea-tab-estado button:hover { color: #0F172A; background: #F1F5F9; border-color: #64748B; }
+.crea-tab-quitar:disabled, .crea-tab-botones button:disabled { opacity: 0.5; cursor: default; }
+.crea-tab-botones button[aria-pressed="true"] { color: #fff; background: #334155; border-color: #334155; }
+.crea-tablero :focus-visible { outline: 2px solid #0F172A; outline-offset: 2px; }
+
+.crea-tab-estado { margin: 0 0 16px; font-size: 14px; color: #475569; }
+
+/* ===== Tarjetas ===== */
+.crea-tab-rejilla { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; transition: opacity 0.15s; }
+.crea-tablero[aria-busy="true"] .crea-tab-rejilla { opacity: 0.5; }
+.crea-tab-tarjeta {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	padding: 16px;
+	background: #fff;
+	border: 1px solid #E2E8F0;
+	border-radius: 10px;
+}
+.crea-tab-tarjeta h3 { margin: 0 0 12px; font-size: 15px; font-weight: 600; line-height: 1.35; color: #0F172A; }
+.crea-tab-cuerpo { position: relative; flex: 1; min-width: 0; }
+.crea-tab-cuerpo svg { display: block; max-width: 100%; touch-action: pan-y; }
+.crea-tab-cifra { margin: 0; font-size: 38px; font-weight: 600; line-height: 1.15; color: #0F172A; }
+.crea-tab-casos, .crea-tab-notas { margin: 8px 0 0; font-size: 12px; line-height: 1.45; color: #475569; }
+.crea-tab-vacio { margin: 0; padding: 24px 0; font-size: 14px; color: #475569; text-align: center; }
+.crea-tab-botones { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+
+.crea-tab-globo {
+	position: absolute;
+	z-index: 5;
+	display: grid;
+	max-width: 240px;
+	padding: 8px 12px;
+	font-size: 12px;
+	line-height: 1.4;
+	color: #475569;
+	background: #fff;
+	border: 1px solid #CBD5E1;
+	border-radius: 6px;
+	box-shadow: 0 4px 12px rgba(15, 23, 42, 0.12);
+	pointer-events: none;
+}
+.crea-tab-globo strong { font-size: 15px; color: #0F172A; }
+
+/* ===== Tablas ===== */
+.crea-tab-desliza { max-height: 440px; overflow: auto; }
+.crea-tab-tabla { width: 100%; margin: 0; font-size: 13px; border-collapse: collapse; }
+.crea-tab-tabla th, .crea-tab-tabla td { padding: 8px 10px; text-align: right; color: #0F172A; border: 0; border-bottom: 1px solid #E2E8F0; font-variant-numeric: tabular-nums; }
+.crea-tab-tabla th:first-child { min-width: 120px; text-align: left; font-weight: 500; }
+.crea-tab-tabla thead th { position: sticky; top: 0; font-weight: 600; background: #F8FAFC; }
+.crea-tab-tabla .crea-tab-total th, .crea-tab-tabla .crea-tab-total td { font-weight: 600; border-top: 1px solid #94A3B8; }
+
+/* ===== Tamaños =====
+   Se mide el contenedor y no la ventana: en el editor, la vista previa ocupa solo una parte. */
+@container (min-width: 480px) {
+	.crea-tab-rejilla { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+	.crea-tab-tarjeta { grid-column: span 12; }
+	.crea-tab-cuarto, .crea-tab-tercio { grid-column: span 6; }
+}
+@container (min-width: 768px) {
+	.crea-tab-mitad { grid-column: span 6; }
+}
+@container (min-width: 1024px) {
+	.crea-tab-cuarto { grid-column: span 3; }
+	.crea-tab-tercio { grid-column: span 4; }
+}
+@media print {
+	.crea-tab-filtros, .crea-tab-botones { display: none; }
+	.crea-tab-tarjeta { break-inside: avoid; }
+}

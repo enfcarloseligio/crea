@@ -9,7 +9,7 @@
  *
  * Plugin Name:       CREA - Custom Database Builder
  * Description:       Constructor Relacional de Entornos Analíticos. Plataforma dinámica para la creación de bases de datos y análisis estadístico.
- * Version:           0.30.0
+ * Version:           0.31.0
  * Author:            Juan Carlos De La Cruz Eligio | @enfcarloseligio
  * Text Domain:       crea
  */
@@ -21,7 +21,7 @@ if ( ! defined( 'WPINC' ) ) {
 /**
  * Definición de constantes globales.
  */
-define( 'CREA_VERSION', '0.30.0' );
+define( 'CREA_VERSION', '0.31.0' );
 define( 'CREA_PATH', plugin_dir_path( __FILE__ ) );
 define( 'CREA_URL', plugin_dir_url( __FILE__ ) );
 
@@ -44,15 +44,18 @@ function activate_crea_plugin() {
 register_activation_hook( __FILE__, 'activate_crea_plugin' );
 
 /**
- * Tablas maestras, permisos, relaciones y reglas de los registros.
+ * Tablas maestras, permisos, relaciones, tableros y reglas de los registros.
  */
 require_once CREA_PATH . 'includes/class-crea-db.php';
 require_once CREA_PATH . 'includes/class-crea-permisos.php';
 require_once CREA_PATH . 'includes/class-crea-relaciones.php';
 require_once CREA_PATH . 'includes/class-crea-consultas.php';
+require_once CREA_PATH . 'includes/class-crea-calculos.php';
+require_once CREA_PATH . 'includes/class-crea-tableros.php';
 require_once CREA_PATH . 'includes/class-crea-registros.php';
 require_once CREA_PATH . 'includes/class-crea-importador.php';
 new CREA_Importador();
+new CREA_Tableros();
 
 // Tras actualizar el plugin, las tablas deben estar listas aunque nadie haya abierto el panel
 add_action( 'init', array( 'CREA_DB', 'actualizar_esquema' ), 5 );

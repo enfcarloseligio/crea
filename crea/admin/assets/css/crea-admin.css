@@ -290,3 +290,30 @@ input.regular-text.crea-input-danger:focus {
 		justify-content: center;
 	}
 }
+/**
+ * TABLEROS
+ */
+.crea-tableros-crear { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: flex-end; }
+.crea-tableros-crear p { margin: 0; }
+.crea-tableros-crear label { display: block; margin-bottom: 4px; font-weight: 600; }
+.crea-tableros-crear select, .crea-tableros-crear input[type="text"] { width: 280px; max-width: 100%; }
+.crea-tableros-acciones { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.crea-editor-columnas { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-items: start; }
+.crea-editor-controles p { margin: 0 0 14px; }
+.crea-editor-controles label, .crea-editor-controles legend { display: block; margin-bottom: 4px; font-weight: 600; }
+.crea-editor-controles .crea-en-linea { font-weight: 400; margin-bottom: 8px; }
+.crea-editor-controles fieldset { margin-bottom: 14px; }
+.crea-editor-controles select, .crea-editor-controles input[type="text"], .crea-editor-controles textarea { width: 100%; max-width: 100%; }
+.crea-editor-tarjeta { margin-bottom: 8px; border: 1px solid #E2E8F0; border-radius: 8px; }
+.crea-editor-tarjeta summary { padding: 10px 12px; font-weight: 600; cursor: pointer; }
+.crea-editor-tarjeta[open] summary { margin-bottom: 12px; border-bottom: 1px solid #E2E8F0; }
+.crea-editor-tarjeta > p { margin: 0 12px 14px; }
+.crea-editor-acciones { display: flex; flex-wrap: wrap; gap: 6px; }
+.crea-editor-barra { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.crea-editor-barra h2 { margin-right: auto; }
+.crea-editor-errores { margin: 0 0 16px; padding: 12px 16px 12px 32px; list-style: disc; color: #7F1D1D; background: #FEE2E2; border-radius: 8px; }
+
+@media (min-width: 1024px) {
+	.crea-editor-columnas { grid-template-columns: 340px minmax(0, 1fr); }
+}

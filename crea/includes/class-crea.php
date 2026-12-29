@@ -22,6 +22,7 @@ class CREA {
 		$admin_file = CREA_PATH . 'admin/class-crea-admin.php';
 		if ( file_exists( $admin_file ) ) {
 			require_once $admin_file;
+			require_once CREA_PATH . 'admin/class-crea-tableros-admin.php';
 		}
 	}
 

@@ -9,6 +9,7 @@
 | `[crea_table_ar_ID]` | Capturista | Formulario para agregar registros | `edit_posts` (Colaborador o superior) |
 | `[crea_table_vr_ID]` | Analista | Tabla con filtros y descargas | `edit_others_posts` (Editor o superior) |
 | `[crea_table_er_ID]` | Editor de datos | La misma tabla, con el botón **Editar** | `edit_others_posts` (Editor o superior) |
+| `[crea_tablero_ID]` | Quien elijas | Un [tablero](14-tableros.md) con resultados, sin registros | El de la base, o el propio del tablero |
 | `[crea_table_a_ID]` | Administrador | Pendiente: muestra un aviso | — |
 
 > [!TIP]

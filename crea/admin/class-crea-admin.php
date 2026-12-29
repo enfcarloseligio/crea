@@ -7,9 +7,11 @@ if ( ! defined( 'WPINC' ) ) { die; }
 class CREA_Admin {
 
     private $plugin_name;
+    private $tableros;
 
     public function __construct( $plugin_name ) {
         $this->plugin_name = $plugin_name;
+        $this->tableros = new CREA_Tableros_Admin();
         add_action( 'admin_init', array( $this, 'process_form_actions' ) );
         add_action( 'wp_ajax_crea_check_slug', array( $this, 'ajax_check_slug' ) );
         add_action( 'wp_ajax_crea_reorder_vars', array( $this, 'ajax_reorder_vars' ) );
@@ -243,6 +245,9 @@ class CREA_Admin {
                         if ($action_label === 'edit_col') $action_label = 'Edición de Variable';
                         if ($action_label === 'update_perms') $action_label = 'Cambio de Permisos';
                         if ($action_label === 'delete_col') $action_label = 'Eliminación de Variable';
+                        if ($action_label === 'add_board') $action_label = 'Creación de Tablero';
+                        if ($action_label === 'edit_board') $action_label = 'Edición de Tablero';
+                        if ($action_label === 'delete_board') $action_label = 'Eliminación de Tablero';
 
                         fputcsv($output, array_map( array( $this, 'neutralizar_formula' ), array($log['created_at'], $log['user_id'], $username, $name, $action_label, $base_slug, $base_name, $old_final, $new_final) ), ',', '"', '\\');
                     }
@@ -382,6 +387,7 @@ class CREA_Admin {
             $wpdb->delete( $wpdb->prefix . 'crea_lotes', array( 'form_id' => $id ), array( '%d' ) );
             $wpdb->delete( $table_forms, array( 'id' => $id ), array( '%d' ) );
             CREA_Consultas::olvidar( $id );
+            CREA_Tableros::olvidar( $id );
             
             $log_payload = array( 'user' => $user_snapshot, 'base_slug' => $slug, 'base_name' => $base_name, 'diff' => $diff );
             $wpdb->insert( $table_audit, array('form_id' => $id, 'action_type' => 'delete', 'changes_json' => wp_json_encode($log_payload), 'user_id' => $current_user_id, 'created_at' => $current_time) );
@@ -806,11 +812,13 @@ class CREA_Admin {
     public function add_menu() {
         $h1 = add_menu_page( 'CREA Builder', 'CREA Builder', 'manage_options', $this->plugin_name, array( $this, 'display_dashboard' ), 'dashicons-database', 30 );
         $h2 = add_submenu_page( $this->plugin_name, 'Mis Bases', 'Mis Bases', 'manage_options', $this->plugin_name . '-builder', array( $this, 'display_builder' ) );
+        $h4 = add_submenu_page( $this->plugin_name, 'Tableros', 'Tableros', 'manage_options', CREA_Tableros_Admin::PAGINA, array( $this->tableros, 'mostrar' ) );
         $h3 = add_submenu_page( $this->plugin_name, 'Configuración', 'Configuración', 'manage_options', $this->plugin_name . '-settings', array( $this, 'display_settings' ) );
 
         add_action( "admin_print_scripts-{$h1}", array( $this, 'enqueue_admin_assets' ) );
         add_action( "admin_print_scripts-{$h2}", array( $this, 'enqueue_admin_assets' ) );
         add_action( "admin_print_scripts-{$h3}", array( $this, 'enqueue_admin_assets' ) );
+        add_action( "admin_print_scripts-{$h4}", array( $this, 'enqueue_admin_assets' ) );
     }
 
     public function enqueue_admin_assets() {

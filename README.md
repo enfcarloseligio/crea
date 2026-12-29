@@ -4,7 +4,7 @@
 
 **Constructor Relacional de Entornos Analíticos: diseña tus bases de datos en WordPress, captura registros y consúltalos sin escribir SQL.**
 
-![Versión](https://img.shields.io/badge/versi%C3%B3n-0.30.0-0A66C2)
+![Versión](https://img.shields.io/badge/versi%C3%B3n-0.31.0-0A66C2)
 ![Estado](https://img.shields.io/badge/estado-en%20desarrollo-F59E0B)
 ![Licencia](https://img.shields.io/badge/licencia-GPL--2.0--or--later-06B6D4)
 ![PHP](https://img.shields.io/badge/PHP-7.4%2B-777BB4)
@@ -37,12 +37,13 @@ flowchart LR
 - 🔹 **Datos confiables:** el servidor revisa cada valor y cada registro guarda su historial.
 - 🔹 **Importar Excel y CSV:** con revisión previa, errores por renglón y opción de deshacer.
 - 🔹 **Bases conectadas:** un registro se liga con otro de una base maestra y muestra siempre su dato actual.
+- 🔹 **Tableros:** cifras, gráficas, mapa por entidad y tablas cruzadas, sin programar y sin mostrar los registros.
 - 🔹 **Auditoría de la estructura:** quién creó, editó o borró cada base y variable, con el valor anterior y el nuevo.
 - 🔹 **Colores** del panel y de la tabla pública con vista previa.
 
 ## 📥 Instalación
 
-**Paso 1 — Genera el paquete** (ver [Desarrollo](#-desarrollo)). Queda en `builds/crea-0.30.0.zip`.
+**Paso 1 — Genera el paquete** (ver [Desarrollo](#-desarrollo)). Queda en `builds/crea-0.31.0.zip`.
 
 **Paso 2 — Súbelo** en **Plugins → Añadir nuevo → Subir plugin** y actívalo.
 
@@ -63,6 +64,8 @@ Para actualizar, sube el ZIP nuevo y elige **Reemplazar el actual**. Detalle en 
 | `[crea_table_ar_ID]` | Capturar registros |
 | `[crea_table_vr_ID]` | Consultar y descargar |
 | `[crea_table_er_ID]` | Consultar y corregir |
+
+Para ver resultados, crea un [tablero](docs/14-tableros.md) y usa `[crea_tablero_ID]`.
 
 ## 🔐 Quién puede hacer qué
 
@@ -104,7 +107,7 @@ Al terminar muestra la ruta del ZIP y cuántos archivos contiene. Si ya existe u
 | Versión | Tema | Estado |
 |---|---|---|
 | 0.1 a 0.29 | Constructor, captura validada, consulta, historial, permisos, relaciones e importación | ✅ |
-| 0.30 y 0.31 | Consultas en el servidor y constructor de tableros | 🔜 |
+| 0.30 y 0.31 | Consultas en el servidor y constructor de tableros | ✅ |
 | 1.0 | Primera versión para uso real | 🔜 |
 
 El plan completo está en [Tareas](docs/08-tareas.md) y los cambios de cada versión en el [CHANGELOG](CHANGELOG.md).

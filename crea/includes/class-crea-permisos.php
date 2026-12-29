@@ -48,9 +48,7 @@ class CREA_Permisos {
 
 		$propios = self::de_base( $base_id );
 		if ( $propios !== null ) {
-			$usuario = wp_get_current_user();
-			$puede   = in_array( (int) $usuario->ID, $propios[ $accion ]['usuarios'], true )
-				|| array_intersect( (array) $usuario->roles, $propios[ $accion ]['roles'] );
+			$puede = self::alcanza( $propios[ $accion ] );
 		} else {
 			$capacidad = apply_filters( 'crea_capacidad_requerida', self::ACCIONES[ $accion ], $accion, (int) $base_id );
 			$puede     = is_string( $capacidad ) && $capacidad !== '' && current_user_can( $capacidad );
@@ -102,13 +100,26 @@ class CREA_Permisos {
 	 * @param array $recibido Por acción: 'roles' y 'usuarios'.
 	 */
 	public static function limpiar( $recibido ) {
-		$permisos = self::ordenar( $recibido );
-		$roles    = array_keys( wp_roles()->roles );
-		foreach ( $permisos as $accion => $quienes ) {
-			$permisos[ $accion ]['roles']    = array_values( array_intersect( $quienes['roles'], $roles ) );
-			$permisos[ $accion ]['usuarios'] = array_values( array_filter( $quienes['usuarios'], function ( $id ) { return (bool) get_userdata( $id ); } ) );
-		}
-		return $permisos;
+		return array_map( array( __CLASS__, 'limpiar_quienes' ), self::ordenar( $recibido ) );
+	}
+
+	/**
+	 * Deja en una lista de personas y roles solo los que existen.
+	 */
+	public static function limpiar_quienes( $recibido ) {
+		$quienes = self::ordenar_quienes( $recibido );
+		return array(
+			'roles'    => array_values( array_intersect( $quienes['roles'], array_keys( wp_roles()->roles ) ) ),
+			'usuarios' => array_values( array_filter( $quienes['usuarios'], function ( $id ) { return (bool) get_userdata( $id ); } ) ),
+		);
+	}
+
+	/**
+	 * Indica si el usuario actual está en una lista de personas y roles.
+	 */
+	public static function alcanza( $quienes ) {
+		$usuario = wp_get_current_user();
+		return in_array( (int) $usuario->ID, $quienes['usuarios'], true ) || array_intersect( (array) $usuario->roles, $quienes['roles'] );
 	}
 
 	/**
@@ -117,12 +128,19 @@ class CREA_Permisos {
 	private static function ordenar( $datos ) {
 		$permisos = array();
 		foreach ( array_keys( self::ACCIONES ) as $accion ) {
-			$quienes = is_array( $datos ) && isset( $datos[ $accion ] ) && is_array( $datos[ $accion ] ) ? $datos[ $accion ] : array();
-			$roles   = isset( $quienes['roles'] ) ? array_filter( (array) $quienes['roles'], 'is_string' ) : array();
-			$ids     = isset( $quienes['usuarios'] ) ? array_filter( array_map( 'intval', array_filter( (array) $quienes['usuarios'], 'is_scalar' ) ) ) : array();
-			$permisos[ $accion ] = array( 'roles' => array_values( array_unique( $roles ) ), 'usuarios' => array_values( array_unique( $ids ) ) );
+			$permisos[ $accion ] = self::ordenar_quienes( is_array( $datos ) && isset( $datos[ $accion ] ) ? $datos[ $accion ] : array() );
 		}
 		return $permisos;
+	}
+
+	/**
+	 * Lista de roles y personas, vacía en lo que falte o no se pueda leer.
+	 */
+	public static function ordenar_quienes( $quienes ) {
+		$quienes = is_array( $quienes ) ? $quienes : array();
+		$roles   = isset( $quienes['roles'] ) ? array_filter( (array) $quienes['roles'], 'is_string' ) : array();
+		$ids     = isset( $quienes['usuarios'] ) ? array_filter( array_map( 'intval', array_filter( (array) $quienes['usuarios'], 'is_scalar' ) ) ) : array();
+		return array( 'roles' => array_values( array_unique( $roles ) ), 'usuarios' => array_values( array_unique( $ids ) ) );
 	}
 
 	/**

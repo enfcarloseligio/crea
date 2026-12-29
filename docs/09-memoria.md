@@ -4,8 +4,8 @@
 
 ## 📍 Estado
 
-- **Versión:** 0.30.0, en desarrollo.
-- **Funciona:** constructor de bases y variables, auditoría de estructura, captura validada en el servidor, historial de registros, consulta, corrección, descargas y colores.
+- **Versión:** 0.31.0, en desarrollo.
+- **Funciona:** constructor de bases y variables, auditoría de estructura, captura validada en el servidor, historial de registros, consulta, corrección, descargas, tableros y colores.
 - **La 0.26.0** agregó permisos, limpieza de HTML y escapado de datos; **la 0.26.1** y **la 0.26.2** corrigieron lo que encontró una segunda auditoría. Las pruebas están en el [plan](07-plan-de-pruebas.md).
 - La historia de Git se reorganizó por versión ([ADR-007](05-decisiones.md)) y se escribió esta documentación.
 
@@ -17,4 +17,4 @@
 
 ## ➡️ Siguiente paso
 
-**T-000:** probar la 0.30.0 en un sitio completo y, si todo va bien, seguir con la 0.31.0: el constructor de tableros, sobre `CREA_Consultas`. El plan está en [Tareas](08-tareas.md).
+**T-000:** probar la 0.31.0 en un sitio completo y, si todo va bien, seguir con la 0.32.0. El plan está en [Tareas](08-tareas.md).

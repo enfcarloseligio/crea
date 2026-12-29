@@ -1,7 +1,7 @@
 # 🧪 Plan de pruebas
 
 > [!NOTE]
-> Casilla marcada = comprobado hasta la 0.30.0, con WordPress 7.2 y PHP 8.4 en un sitio de prueba. Desde la 0.30.0, también en MariaDB 11.4.
+> Casilla marcada = comprobado hasta la 0.31.0, con WordPress 7.2 y PHP 8.4 en un sitio de prueba. Desde la 0.30.0, también en MariaDB 11.4.
 
 ## 🧱 Constructor
 
@@ -51,6 +51,19 @@
 - [x] Descarga en CSV, Excel, JSON y PDF con los filtros aplicados.
 - [x] El CSV trae la fecha y el capturista como se ven en pantalla.
 - [x] Pasar del límite de un formato muestra el aviso.
+
+## 📊 Tableros
+
+- [x] Cada cálculo coincide con uno hecho aparte: conteo, porcentaje, suma, promedio y mediana, con casillas, relaciones y registros sin dato.
+- [x] Los filtros mueven todas las tarjetas; un valor inventado o un intento de inyección no devuelve nada.
+- [x] Las fechas de captura se agrupan en la hora del sitio.
+- [x] El mapa reconoce las 32 entidades y sus variantes, y avisa de las que no.
+- [x] Con la protección, un grupo de tres y uno inexistente se ven igual, y su nombre no llega al navegador.
+- [x] Solo lo ven las personas elegidas; la vista previa y el guardado son solo para administradores.
+- [x] Guardar desde dos ventanas no pisa los cambios.
+- [x] Con 100,000 registros, ocho tarjetas tardan cerca de medio segundo.
+- [x] Imagen, CSV, tabla y teclado; 375, 768 y 1366 px.
+- [ ] En un sitio completo, con su tema y sus demás plugins.
 
 ## 🔐 Seguridad
 

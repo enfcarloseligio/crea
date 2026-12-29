@@ -28,11 +28,12 @@ En salud y enfermería muchos registros viven en hojas de cálculo sueltas: sin 
 4. Capturar con validación, consultar, filtrar, corregir y descargar registros, con el historial de cada uno.
 5. Auditar los cambios de estructura y exportar esa auditoría.
 6. Personalizar los colores.
+7. Armar tableros con cifras, gráficas, mapa y tablas cruzadas.
 
 ## 🚫 Fuera de alcance, por ahora
 
-- API REST, GeoJSON, coordenadas y carga de archivos. Versiones anteriores del README las anunciaban, pero no están programadas.
-- Análisis estadístico y gráficas dentro del plugin.
+- API REST, exportar GeoJSON, coordenadas y carga de archivos. Versiones anteriores del README las anunciaban, pero no están programadas.
+- Pruebas estadísticas dentro del plugin.
 - Expediente clínico.
 
 ## 🏆 Criterios de éxito para la 1.0

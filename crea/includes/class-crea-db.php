@@ -166,6 +166,24 @@ class CREA_DB {
 		) $charset_collate;";
 		dbDelta( $sql_batches );
 
+		// Tableros: tarjetas, filtros y quién los ve
+		$table_boards = $wpdb->prefix . 'crea_tableros';
+		$sql_boards = "CREATE TABLE $table_boards (
+			id bigint(20) NOT NULL AUTO_INCREMENT,
+			form_id bigint(20) NOT NULL,
+			nombre varchar(150) NOT NULL,
+			descripcion text,
+			config longtext,
+			permisos longtext,
+			created_by bigint(20) DEFAULT 0,
+			updated_by bigint(20) DEFAULT 0,
+			created_at datetime DEFAULT NULL,
+			updated_at datetime DEFAULT NULL,
+			PRIMARY KEY  (id),
+			KEY form_id (form_id)
+		) $charset_collate;";
+		dbDelta( $sql_boards );
+
 		self::agregar_columnas_de_importacion();
 
 		self::ampliar_codigos_de_casillas();
